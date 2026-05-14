@@ -5,9 +5,6 @@ export default function HomeScreen() {
     return (
         <View style={styles.container}>
             <Text style={styles.title}>Competitive Companion</Text>
-
-            <Button title="Companion Page" onPress={() => router.push("/companion")} />
-            <Button title="Reflection Page" onPress={() => router.push("/reflection")} />
         </View>
     );
 }
