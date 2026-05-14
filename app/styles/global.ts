@@ -12,4 +12,8 @@ export const globalStyles = StyleSheet.create({
         fontWeight: "bold",
         textAlign: "center",
     },
+
+    background: {
+        flex: 1,
+    },
 });
