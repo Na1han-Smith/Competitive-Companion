@@ -8,7 +8,6 @@ export default function TabLayout() {
             screenOptions={{
                 headerShown: false,
                 tabBarShowLabel: false,
-
                 tabBarStyle: {
                     backgroundColor: "#0a4747",
                     borderTopWidth: 0,
@@ -16,17 +15,14 @@ export default function TabLayout() {
                     paddingBottom: 10,
                     paddingTop: 10,
                 },
-
                 tabBarItemStyle: {
                     justifyContent: "center",
                     alignItems: "center",
                 },
-
                 tabBarIconStyle: {
                     width: 50,
                     height: 50,
                 },
-
                 tabBarActiveTintColor: "#37d4af",
                 tabBarInactiveTintColor: "gray",
             }}
@@ -35,7 +31,6 @@ export default function TabLayout() {
             <Tabs.Screen
                 name="companion"
                 options={{
-
                     tabBarIcon: ({ color, size }) => (
                         <Ionicons name="chatbox-ellipses" size={50} color={color} />
                     ),
@@ -50,6 +45,7 @@ export default function TabLayout() {
                     ),
                 }}
             />
+
             <Tabs.Screen
                 name="reflection"
                 options={{
