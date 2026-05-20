@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { View, Text, Image, StyleSheet } from "react-native";
-import { clamp } from "@/styles/global";
+import { clamp, appColors } from "@/styles/global";
 
 type Props = {
     name: string;
@@ -12,8 +12,8 @@ type Props = {
 
 export default function PlayerCard({ name, image, steps, isCompanion, cardWidth }: Props) {
     const styles = useMemo(() => getStyles(cardWidth), [cardWidth]);
-    const borderColor = isCompanion ? "#7a4b1f" : "#b88a00";
-    const bannerBackground = isCompanion ? "#c84d17" : "#f2c200";
+    const borderColor = isCompanion ? appColors.companionSecondary : appColors.playerSecondary;
+    const bannerBackground = isCompanion ? appColors.companionPrimary : appColors.playerPrimary;
 
     return (
         <View style={[styles.card, { borderColor }]}>

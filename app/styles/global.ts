@@ -4,6 +4,13 @@ export const clamp = (value: number, min: number, max: number) => {
     return Math.min(Math.max(value, min), max);
 };
 
+export const appColors = {
+    playerPrimary: "#f2c200",
+    playerSecondary: "#b88a00",
+    companionPrimary: "#c84d17",
+    companionSecondary: "#7a4b1f",
+};
+
 export const getHomeLayoutStyles = (
     screenWidth: number,
     screenHeight: number,

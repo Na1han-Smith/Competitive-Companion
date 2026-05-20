@@ -1,5 +1,6 @@
 import { Tabs } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import Entypo from "@expo/vector-icons/Entypo";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 
 function TabsLayoutContent() {
@@ -30,10 +31,10 @@ function TabsLayoutContent() {
             }}
         >
             <Tabs.Screen
-                name="companion"
+                name="history"
                 options={{
                     tabBarIcon: ({ color }) => (
-                        <Ionicons name="chatbox-ellipses" size={50} color={color} />
+                        <Entypo name="area-graph" size={50} color={color} />
                     ),
                 }}
             />
