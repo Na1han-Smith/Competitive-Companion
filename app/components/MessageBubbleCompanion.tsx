@@ -17,12 +17,14 @@ export default function MessageBubbleCompanion({ time, message }: Props) {
 const styles = StyleSheet.create({
     bubble: {
         alignSelf: "flex-start",
-        maxWidth: "75%",
+        maxWidth: "70%",
         backgroundColor: "#ffffff",
+        borderColor: "#c84d17",
+        borderWidth: 2,
         paddingVertical: 12,
         paddingHorizontal: 16,
-        borderRadius: 18,
-        borderBottomLeftRadius: 4,
+        borderRadius: 26,
+        borderBottomLeftRadius: 0,
         marginBottom: 12,
     },
 
