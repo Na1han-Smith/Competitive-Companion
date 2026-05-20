@@ -1,4 +1,6 @@
-import { Text, StyleSheet, View } from "react-native";
+import { useMemo } from "react";
+import { Text, StyleSheet, View, useWindowDimensions } from "react-native";
+import { clamp } from "@/styles/global";
 
 type Props = {
     time: string;
@@ -6,6 +8,9 @@ type Props = {
 };
 
 export default function MessageBubbleCompanion({ time, message }: Props) {
+    const { width } = useWindowDimensions();
+    const styles = useMemo(() => getStyles(width), [width]);
+
     return (
         <View style={styles.bubble}>
             <Text style={styles.text}>{time}</Text>
@@ -14,22 +19,26 @@ export default function MessageBubbleCompanion({ time, message }: Props) {
     );
 }
 
-const styles = StyleSheet.create({
-    bubble: {
-        alignSelf: "flex-start",
-        maxWidth: "70%",
-        backgroundColor: "#ffffff",
-        borderColor: "#c84d17",
-        borderWidth: 2,
-        paddingVertical: 12,
-        paddingHorizontal: 16,
-        borderRadius: 26,
-        borderBottomLeftRadius: 0,
-        marginBottom: 12,
-    },
+const getStyles = (screenWidth: number) => {
+    const bubbleWidth = screenWidth < 360 ? "86%" : screenWidth < 430 ? "78%" : "70%";
 
-    text: {
-        fontSize: 16,
-        color: "#111111",
-    },
-});
+    return StyleSheet.create({
+        bubble: {
+            alignSelf: "flex-start",
+            maxWidth: bubbleWidth,
+            backgroundColor: "#ffffff",
+            borderColor: "#c84d17",
+            borderWidth: 2,
+            paddingVertical: clamp(screenWidth * 0.028, 10, 14),
+            paddingHorizontal: clamp(screenWidth * 0.04, 14, 18),
+            borderRadius: clamp(screenWidth * 0.065, 22, 28),
+            borderBottomLeftRadius: 0,
+            marginBottom: clamp(screenWidth * 0.006, 2, 4),
+        },
+
+        text: {
+            fontSize: clamp(screenWidth * 0.041, 15, 17),
+            color: "#111111",
+        },
+    });
+};

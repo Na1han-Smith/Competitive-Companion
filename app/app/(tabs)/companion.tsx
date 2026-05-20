@@ -1,13 +1,22 @@
-import { View } from "react-native";
-import { globalStyles } from "@/styles/global";
+import { View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getHomeLayoutStyles } from "@/styles/global";
 import Background from "../../components/Background";
-import MessageBubbleCompanion from "../../components/MessageBubbleCompanion";
 
 export default function CompanionScreen() {
+    const { width, height } = useWindowDimensions();
+    const insets = useSafeAreaInsets();
+
+    const { styles } = getHomeLayoutStyles(
+        width,
+        height,
+        insets.top,
+        insets.bottom
+    );
+
     return (
         <Background>
-            <View style={globalStyles.screen}>
-                <MessageBubbleCompanion time={"7:00am"} message={"You’re 320 steps behind me. Pick up the pace."} />
+            <View style={styles.screen}>
             </View>
         </Background>
     );

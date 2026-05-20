@@ -1,7 +1,9 @@
 import { Tabs } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 
-export default function TabLayout() {
+function TabsLayoutContent() {
+    const insets = useSafeAreaInsets();
     return (
         <Tabs
             initialRouteName="index"
@@ -11,8 +13,8 @@ export default function TabLayout() {
                 tabBarStyle: {
                     backgroundColor: "#0a4747",
                     borderTopWidth: 0,
-                    height: 90,
-                    paddingBottom: 10,
+                    height: 80 + insets.bottom,
+                    paddingBottom: Math.max(insets.bottom, 10),
                     paddingTop: 10,
                 },
                 tabBarItemStyle: {
@@ -27,11 +29,10 @@ export default function TabLayout() {
                 tabBarInactiveTintColor: "gray",
             }}
         >
-
             <Tabs.Screen
                 name="companion"
                 options={{
-                    tabBarIcon: ({ color, size }) => (
+                    tabBarIcon: ({ color }) => (
                         <Ionicons name="chatbox-ellipses" size={50} color={color} />
                     ),
                 }}
@@ -40,7 +41,7 @@ export default function TabLayout() {
             <Tabs.Screen
                 name="index"
                 options={{
-                    tabBarIcon: ({ color, size }) => (
+                    tabBarIcon: ({ color }) => (
                         <Ionicons name="footsteps" size={50} color={color} />
                     ),
                 }}
@@ -49,11 +50,19 @@ export default function TabLayout() {
             <Tabs.Screen
                 name="reflection"
                 options={{
-                    tabBarIcon: ({ color, size }) => (
+                    tabBarIcon: ({ color }) => (
                         <Ionicons name="journal" size={50} color={color} />
                     ),
                 }}
             />
         </Tabs>
+    );
+}
+
+export default function TabLayout() {
+    return (
+        <SafeAreaProvider>
+            <TabsLayoutContent />
+        </SafeAreaProvider>
     );
 }
