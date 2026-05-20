@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Text, StyleSheet, View, useWindowDimensions } from "react-native";
-import { clamp } from "@/styles/global";
+import { clamp, appColors } from "@/styles/global";
 
 type Props = {
     time: string;
@@ -27,7 +27,7 @@ const getStyles = (screenWidth: number) => {
             alignSelf: "flex-start",
             maxWidth: bubbleWidth,
             backgroundColor: "#ffffff",
-            borderColor: "#c84d17",
+            borderColor: appColors.companionPrimary,
             borderWidth: 2,
             paddingVertical: clamp(screenWidth * 0.028, 10, 14),
             paddingHorizontal: clamp(screenWidth * 0.04, 14, 18),

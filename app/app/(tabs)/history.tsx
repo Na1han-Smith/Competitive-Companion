@@ -6,14 +6,12 @@ import { appColors, getHomeLayoutStyles } from "@/styles/global";
 import Background from "../../components/Background";
 
 const days = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-
 const companionSteps = [7200, 7600, 8100, 7900, 8500, 8800, 9100, 9400, 9700, 10000];
 const playerSteps = [6500, 7000, 7800, 8200, 8000, 8700, 9300, 9000, 9800, 10500];
 
 export default function HistoryScreen() {
     const { width, height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
-
     const { styles } = getHomeLayoutStyles(
         width,
         height,
@@ -57,7 +55,7 @@ export default function HistoryScreen() {
 
                     <View style={chartStyles.legend}>
                         <Text style={chartStyles.companionLegend}>● Companion</Text>
-                        <Text style={chartStyles.playerLegend}>● Player</Text>
+                        <Text style={chartStyles.playerLegend}>● You</Text>
                     </View>
                 </View>
             </View>

@@ -5,10 +5,10 @@ export const clamp = (value: number, min: number, max: number) => {
 };
 
 export const appColors = {
-    playerPrimary: "#f2c200",
-    playerSecondary: "#b88a00",
+    playerPrimary: "#0d8f5f",
+    playerSecondary: "#0b533a",
     companionPrimary: "#c84d17",
-    companionSecondary: "#7a4b1f",
+    companionSecondary: "#7e2c09",
 };
 
 export const getHomeLayoutStyles = (

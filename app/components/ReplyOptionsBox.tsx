@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { clamp } from "@/styles/global";
+import { clamp, appColors } from "@/styles/global";
 
 type Props = {
     replies: [string, string];
@@ -47,7 +47,7 @@ const getStyles = (screenWidth: number) => {
             flexDirection: "row",
             alignItems: "center",
             backgroundColor: "#f2f2f2",
-            borderColor: "#f2c200",
+            borderColor: appColors.playerPrimary,
             borderWidth: 3,
             borderRadius: clamp(screenWidth * 0.035, 12, 16),
             paddingVertical: clamp(screenWidth * 0.025, 8, 12),

@@ -34,7 +34,7 @@ export default function PlayerCard({ name, image, steps, isCompanion, cardWidth 
             <Image source={image} style={styles.image} />
 
             <View style={styles.statsContainer}>
-                <Text style={styles.todayText}>Today Steps:</Text>
+                <Text style={styles.todayText}>Today&#39;s Steps:</Text>
 
                 <View style={styles.stepsRow}>
                     <Text style={styles.stepsText}>
