@@ -1,0 +1,21 @@
+# GitLab CI/CD pipeline: auto-deploy on push to main.
+#
+# The `companion-vm` runner lives ON the VM and runs jobs as deploy, so the
+# deploy job just updates the already-cloned repo and restarts the service.
+
+stages:
+  - deploy
+
+deploy:
+  stage: deploy
+  tags:
+    - companion-vm          # run only on the runner installed on the VM
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'   # only deploy from main
+  variables:
+    GIT_STRATEGY: none      # don't re-clone into the build dir; we deploy the live checkout
+  script:
+    - cd /home/deploy/companion-server
+    - git pull
+    - npm install --omit=dev
+    - sudo systemctl restart companion
