@@ -7,7 +7,7 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json());
 
 // --- Routes -------------------------------------------------------------
-app.get("/", (req, res) => res.send("Companion API is alive!"));
+app.get("/", (req, res) => res.send("Companion API is alive! test"));
 app.get("/health", (req, res) =>
     res.json({ status: "ok", time: new Date().toISOString() })
 );
