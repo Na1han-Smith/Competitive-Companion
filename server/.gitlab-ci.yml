@@ -18,4 +18,10 @@ deploy:
     - cd /home/deploy/companion-server
     - git pull
     - npm install --omit=dev
+    # Regenerate .env from the masked CI/CD variable (never committed to git).
+    - |
+      cat > .env <<EOF
+      OPENROUTER_API_KEY=$OPENROUTER_API_KEY
+      OPENROUTER_MODEL=${OPENROUTER_MODEL:-openai/gpt-4o-mini}
+      EOF
     - sudo systemctl restart companion
