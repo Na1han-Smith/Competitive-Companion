@@ -1,0 +1,10 @@
+# Dependencies (reinstalled on the server with `npm install`)
+node_modules/
+
+# Secrets — NEVER commit real keys
+.env
+
+# SQLite database files (Phase 2)
+*.sqlite
+*.sqlite3
+*.db
