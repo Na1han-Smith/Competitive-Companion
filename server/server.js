@@ -9,7 +9,7 @@ app.use(express.json());
 // --- Routes -------------------------------------------------------------
 
 // Simple human-visible check.
-app.get("/", (req, res) => res.send("Companion API is alive!"));
+app.get("/", (req, res) => res.send("Companion API is alive! TEST 2"));
 
 // Machine-readable health check (used to confirm the service is up).
 app.get("/health", (req, res) =>
