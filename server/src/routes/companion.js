@@ -1,0 +1,61 @@
+'use strict';
+
+const { Router } = require('express');
+const sd = require('../studyday');
+const db = require('../data/db');
+const { generateCompanionMessage } = require('../companion/message');
+const { asyncRoute, requireParticipant } = require('./middleware');
+const { config } = require('../config');
+const router = Router();
+const MAX_MESSAGES_PER_DAY = config.maxMessagesPerDay;
+const messageCounts = new Map();
+function withinMessageLimit(participantId, today) {
+    const seen = messageCounts.get(participantId);
+    if (!seen || seen.date !== today) {
+        messageCounts.set(participantId, { date: today, count: 1 });
+        return true;
+    }
+    if (seen.count >= MAX_MESSAGES_PER_DAY) return false;
+    seen.count += 1;
+    return true;
+}
+
+/**
+ * Body: { participantId, timeOfDay?, userReply? }
+ * Steps, group and history all come from the database, not the client.
+ */
+router.post('/companion/message', requireParticipant, asyncRoute(async (req, res) => {
+    const p = req.participant;
+    const { timeOfDay, userReply } = req.body ?? {};
+    const today = sd.todayLocal();
+
+    if (!withinMessageLimit(p.id, today)) {
+        return res.status(429).json({ error: 'daily message limit reached' });
+    }
+
+    const row = db.getDay(p.id, today);
+
+    // Read history before storing the reply — it's passed separately as the
+    // current turn, so storing first would send it to the model twice.
+    const history = db
+        .recentMessages(p.id, 10)
+        .map((m) => ({ sender: m.role, text: m.content }));
+
+    if (userReply) {
+        db.addMessage(p.id, 'user', userReply);
+        db.recordUsage(p.id, today, { messagesSent: 1 });
+    }
+
+    const result = await generateCompanionMessage({
+        group: p.study_group,
+        timeOfDay,
+        userSteps: row?.user_steps ?? 0,
+        companionSteps: row?.companion_steps ?? 0,
+        history,
+        userReply,
+    });
+    db.addMessage(p.id, 'companion', result.message);
+    res.json(result);
+}));
+
+module.exports = router;

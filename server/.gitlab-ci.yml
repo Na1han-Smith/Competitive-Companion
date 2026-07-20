@@ -21,7 +21,13 @@ deploy:
     # Regenerate .env from the masked CI/CD variable (never committed to git).
     - |
       cat > .env <<EOF
+      NODE_ENV=production
       OPENROUTER_API_KEY=$OPENROUTER_API_KEY
       OPENROUTER_MODEL=${OPENROUTER_MODEL:-openai/gpt-4o-mini}
+      GROUP_PW_GA=$GROUP_PW_GA
+      GROUP_PW_GB=$GROUP_PW_GB
+      GROUP_PW_GC=$GROUP_PW_GC
+      STUDY_START_DATE=$STUDY_START_DATE
+      STUDY_DAYS=${STUDY_DAYS:-10}
       EOF
     - sudo systemctl restart companion

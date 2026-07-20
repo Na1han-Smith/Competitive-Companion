@@ -8,3 +8,7 @@ node_modules/
 *.sqlite
 *.sqlite3
 *.db
+# WAL sidecar files — *.db does not match these
+*.db-wal
+*.db-shm
+/PROJECT_CONTEXT.md
