@@ -1,7 +1,7 @@
 'use strict';
 
 const path = require('path');
-const PLACEHOLDER_START_DATE = '2026-07-27';
+const PLACEHOLDER_START_DATE = '2026-08-24';
 const config = {
     port: Number(process.env.PORT || 3000),
     nodeEnv: process.env.NODE_ENV || 'development',
@@ -27,35 +27,21 @@ function problems() {
     const errs = [];
 
     if (!process.env.STUDY_START_DATE) {
-        errs.push(`STUDY_START_DATE is not set (would fall back to ${PLACEHOLDER_START_DATE}, and /sync rejects every date outside that window)`);
+        errs.push(`STUDY_START_DATE is not set (falls back to ${PLACEHOLDER_START_DATE}; /sync then rejects every real date)`);
     } else if (!/^\d{4}-\d{2}-\d{2}$/.test(config.study.startDate)) {
         errs.push(`STUDY_START_DATE must be YYYY-MM-DD, got "${config.study.startDate}"`);
-    }
-
-    if (!Number.isInteger(config.study.days) || config.study.days < 1) {
-        errs.push(`STUDY_DAYS must be a positive whole number, got "${process.env.STUDY_DAYS}"`);
     }
 
     for (const g of ['GA', 'GB', 'GC']) {
         if (!config.groupPasswords[g]) errs.push(`GROUP_PW_${g} is not set — nobody could enrol into ${g}`);
     }
 
-    // Duplicates would silently collapse two study arms into one.
-    const set = Object.values(config.groupPasswords).filter(Boolean);
-    if (new Set(set).size !== set.length) {
-        errs.push('GROUP_PW_GA/GB/GC must all be different');
-    }
+    // Duplicate passwords would silently merge two study arms into one.
+    const pws = Object.values(config.groupPasswords).filter(Boolean);
+    if (new Set(pws).size !== pws.length) errs.push('GROUP_PW_GA/GB/GC must all be different');
 
     if (!config.openRouter.apiKey) {
         errs.push('OPENROUTER_API_KEY is not set — every message would use the canned fallback');
-    }
-
-    if (!Number.isFinite(config.port) || config.port < 1) {
-        errs.push(`PORT must be a number, got "${process.env.PORT}"`);
-    }
-
-    if (!Number.isFinite(config.maxMessagesPerDay) || config.maxMessagesPerDay < 1) {
-        errs.push(`MAX_MESSAGES_PER_DAY must be a positive number, got "${process.env.MAX_MESSAGES_PER_DAY}"`);
     }
 
     return errs;

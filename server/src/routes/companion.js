@@ -9,6 +9,7 @@ const { config } = require('../config');
 const router = Router();
 const MAX_MESSAGES_PER_DAY = config.maxMessagesPerDay;
 const messageCounts = new Map();
+
 function withinMessageLimit(participantId, today) {
     const seen = messageCounts.get(participantId);
     if (!seen || seen.date !== today) {
@@ -28,24 +29,17 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
     const p = req.participant;
     const { timeOfDay, userReply } = req.body ?? {};
     const today = sd.todayLocal();
-
     if (!withinMessageLimit(p.id, today)) {
         return res.status(429).json({ error: 'daily message limit reached' });
     }
-
     const row = db.getDay(p.id, today);
-
-    // Read history before storing the reply — it's passed separately as the
-    // current turn, so storing first would send it to the model twice.
     const history = db
         .recentMessages(p.id, 10)
         .map((m) => ({ sender: m.role, text: m.content }));
-
     if (userReply) {
         db.addMessage(p.id, 'user', userReply);
         db.recordUsage(p.id, today, { messagesSent: 1 });
     }
-
     const result = await generateCompanionMessage({
         group: p.study_group,
         timeOfDay,

@@ -7,19 +7,23 @@ const { recomputeCompanionSteps } = require('../companion/steps');
 const { requireParticipant } = require('./middleware');
 const router = Router();
 const withDayNumber = (r) => (r ? { ...r, day_number: sd.dayNumber(r.date_local) } : null);
+const clampSeconds = (v) => (Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0);
 
 const applySync = db.transaction((participant, ordered, today, nowMin, usage) => {
     for (const d of ordered) {
         db.recordUserSteps(participant.id, d.date, d.steps);
     }
-    // Fall back to today when nothing was sent — GA accrues by the clock.
+    // Fall back to today when nothing was sent.
     recomputeCompanionSteps(participant, ordered.length ? ordered[0].date : today, nowMin);
     if (usage) db.recordUsage(participant.id, today, usage);
 });
 
 /**
- * Body: { participantId, days: [{ date, steps }], appOpen?, secondsOnApp?, secondsOnFeed? }
- * The app posts today plus any days missed while it was closed.
+ * { participantId,
+ * days: [{ date, steps }],
+ * appOpen?,
+ * secondsOnApp?,
+ * secondsOnFeed? }
  */
 router.post('/sync', requireParticipant, (req, res) => {
     const p = req.participant;
@@ -47,8 +51,8 @@ router.post('/sync', requireParticipant, (req, res) => {
     const usage = (appOpen || secondsOnApp || secondsOnFeed)
         ? {
             appOpens: appOpen ? 1 : 0,
-            secondsOnApp: Number.isFinite(secondsOnApp) ? Math.max(0, Math.round(secondsOnApp)) : 0,
-            secondsOnFeed: Number.isFinite(secondsOnFeed) ? Math.max(0, Math.round(secondsOnFeed)) : 0,
+            secondsOnApp: clampSeconds(secondsOnApp),
+            secondsOnFeed: clampSeconds(secondsOnFeed),
         }
         : null;
     applySync(p, ordered, today, nowMin, usage);

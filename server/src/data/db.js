@@ -2,7 +2,6 @@
 
 const Database = require('better-sqlite3');
 const { config } = require('../config');
-
 const db = new Database(config.dbPath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
@@ -10,21 +9,21 @@ db.pragma('foreign_keys = ON');
 // --- creating tables ----------------------------------------------------------
 db.exec(`
 CREATE TABLE IF NOT EXISTS participants (
-  id           TEXT PRIMARY KEY,           -- server-minted UUID (anonymous)
-  nickname     TEXT NOT NULL UNIQUE,       -- assigned code, links app data to surveys
+  id           TEXT PRIMARY KEY,
+  nickname     TEXT NOT NULL UNIQUE,
   study_group  TEXT NOT NULL CHECK (study_group IN ('GA','GB','GC')),
-  enrolled_at  INTEGER NOT NULL            -- unix ms
+  enrolled_at  INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS day_log (
   participant_id   TEXT    NOT NULL REFERENCES participants(id),
-  date_local       TEXT    NOT NULL,       -- YYYY-MM-DD, NZ local
+  date_local       TEXT    NOT NULL,
   user_steps       INTEGER NOT NULL DEFAULT 0,
   companion_steps  INTEGER NOT NULL DEFAULT 0,
-  app_opens        INTEGER NOT NULL DEFAULT 0,   -- check-ins that day
-  messages_sent    INTEGER NOT NULL DEFAULT 0,   -- user -> companion messages
-  seconds_on_app   INTEGER NOT NULL DEFAULT 0,   -- total foreground time
-  seconds_on_feed  INTEGER NOT NULL DEFAULT 0,   -- time on the companion feed
+  app_opens        INTEGER NOT NULL DEFAULT 0,
+  messages_sent    INTEGER NOT NULL DEFAULT 0,
+  seconds_on_app   INTEGER NOT NULL DEFAULT 0,
+  seconds_on_feed  INTEGER NOT NULL DEFAULT 0,
   updated_at       INTEGER NOT NULL,
   PRIMARY KEY (participant_id, date_local)
 );

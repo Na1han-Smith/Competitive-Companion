@@ -1,11 +1,9 @@
 'use strict';
 
 const { config } = require('./config');
-
 const STUDY_TZ = config.study.timezone;
 const STUDY_START_DATE = config.study.startDate;
 const STUDY_DAYS = config.study.days;
-
 const FMT = new Intl.DateTimeFormat('en-CA', {
     timeZone: STUDY_TZ,
     year: 'numeric', month: '2-digit', day: '2-digit',

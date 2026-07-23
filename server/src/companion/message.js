@@ -8,7 +8,6 @@ const client = new OpenAI({
     timeout: 10000,
     maxRetries: 1,
 });
-
 const MODEL = config.openRouter.model;
 const PERSONA_A = `
 You are "Companion", a friendly but competitive walking rival inside a step-counting app.
@@ -90,7 +89,6 @@ async function generateCompanionMessage(ctx) {
     const finalUserContent = ctx.userReply
         ? `${situation}\nThe user just said: "${ctx.userReply}"\nReply to them.`
         : `${situation}\nSend your next message.`;
-
     let message = null;
     try {
         const completion = await client.chat.completions.create({

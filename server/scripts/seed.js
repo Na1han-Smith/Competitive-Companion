@@ -1,5 +1,5 @@
 // Fills the database with realistic fake study data. > npm run seed
-// claude Opus 4.8 used to help create a seed file
+// claude Opus 4.8 used to help create this seed file
 
 require("dotenv").config();
 const { randomUUID } = require("crypto");
@@ -47,6 +47,7 @@ for (const group of ["GA", "GB", "GC"]) {
         }
     }
     recomputeCompanionSteps({ id, study_group: group }, sd.STUDY_START_DATE, END_OF_DAY_MIN);
+
     const log = db.getDayLog(id);
     const wins = log.filter((d) => d.user_steps > d.companion_steps).length;
     const opens = log.reduce((a, d) => a + d.app_opens, 0);
@@ -56,4 +57,4 @@ for (const group of ["GA", "GB", "GC"]) {
     );
 }
 
-console.log(`\nSeeded from ${sd.STUDY_START_DATE}. Open companion.db in WebStorm to browse.`);
+console.log(`Seeded from ${sd.STUDY_START_DATE}.`);
