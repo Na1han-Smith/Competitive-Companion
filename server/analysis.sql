@@ -1,5 +1,11 @@
 
 -- 1. Primary outcome: steps by study group -----------------------------------
+
+-- study_group  participants  days_logged  avg_user_steps  avg_companion_steps  days_user_won
+-- GA           2             16           7672            8105                 8
+-- GB           2             20           7887            7475                 7
+-- GC           2             19           7429            6916                 6
+
 SELECT
   p.study_group,
   COUNT(DISTINCT p.id)                                             AS participants,
@@ -14,7 +20,12 @@ ORDER BY p.study_group;
 
 
 -- 2. Secondary outcome: engagement by group ----------------------------------
--- messages_sent is the evidence that GC actually used the interactive feature.
+
+-- study_group  check_ins  messages_sent  minutes_on_app  minutes_on_feed  avg_check_ins_per_day
+-- GA           44         0              53              0                2.75
+-- GB           47         0              68              0                2.35
+-- GC           40         7              55              6                2.11
+
 SELECT
   p.study_group,
   SUM(d.app_opens)                       AS check_ins,
@@ -29,6 +40,13 @@ ORDER BY p.study_group;
 
 
 -- 3. One row per participant — join to survey responses on nickname ----------
+
+-- nickname     id    study_group  days_logged  avg_user_steps  best_day  check_ins  messages_sent
+-- swift-otter  ga-1  GA           10           8889            11727     28         0
+-- brave-kea    ga-2  GA           6            5643            8228      16         0
+-- lucky-tui    gb-1  GB           10           8257            10505     29         0
+-- ...
+
 SELECT
   p.nickname,
   p.id,
@@ -45,6 +63,15 @@ ORDER BY p.study_group, p.id;
 
 
 -- 4. Daily means by group — the shape for a steps-over-time chart -------------
+
+-- date_local  study_group  n  avg_user_steps
+-- 2026-08-24  GA           2  6480
+-- 2026-08-24  GB           2  7172
+-- ...
+-- 2026-08-27  GA           2  9769   ← everyone's "big day 4"
+-- ...
+-- 2026-08-30  GA           1  7490   ← n drops to 1: brave-kea gone
+
 SELECT
   d.date_local,
   p.study_group,
@@ -58,7 +85,12 @@ ORDER BY d.date_local, p.study_group;
 
 
 -- 5. Compliance check — run this DURING the study ----------------------------
--- Anyone whose last sync is not recent has probably stopped using the app.
+
+-- nickname     study_group  days_with_steps  last_day_synced  last_write_utc
+-- brave-kea    GA           6                2026-08-29       2026-08-29 21:59:00
+-- sunny-moth   GC           9                2026-09-01       2026-09-01 20:18:00
+-- calm-weka    GB           10               2026-09-02       ...
+
 SELECT
   p.nickname,
   p.study_group,
@@ -71,7 +103,13 @@ GROUP BY p.id, p.nickname, p.study_group
 ORDER BY last_day_synced;
 
 
--- 6. Free-text replies — screen these for identifying details before analysis -
+-- 6. Free-text replies — screen these for identifying details before analysis
+
+-- nickname     study_group  sent_utc             content
+-- sunny-moth   GC           2026-08-25 21:57:00  not today mate
+-- keen-pukeko  GC           2026-08-29 21:25:00  give me till lunch
+-- ...
+
 SELECT
   p.nickname,
   p.study_group,
