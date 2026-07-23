@@ -1,58 +1,61 @@
 # Companion Server
 
-Backend API for the Competitive Companion study app. Runs on the UC VM
-(`companion-vm`, `<vm-ip>`) behind nginx on port 443.
+Backend API for the Competitive Companion study (final-year SENG402). Node +
+Express + SQLite, deployed to the UC VM behind nginx on port 443.
 
 ## Architecture
 
 ```
-React Native app (on participant phones)
+React Native app (participant phones)
         │  HTTPS
         ▼
-     nginx (443, holds TLS cert)  ──►  this Node/Express app (127.0.0.1:3000)
-                                              │
-                                              ├─ SQLite file (step data, groups)   [Phase 2]
-                                              └─ LLM API calls (companion messages) [Phase 2]
+     nginx (443, TLS)  ──►  this Node/Express app (127.0.0.1:3000)
+                                    ├─ SQLite  (companion.db)
+                                    └─ OpenRouter LLM (companion messages)
 ```
 
-The app repo and this server repo are separate on purpose: the app is built
-into an APK/IPA installed on phones; this server is deployed to the VM.
+## Layout
 
-## Run locally (for development)
+```
+server.js            entry point (loads .env, starts src/app)
+src/
+  app.js             express assembly + error handler
+  config.js          all env vars, validated at boot
+  studyday.js        NZ dates / study window
+  data/db.js         all SQL
+  companion/         pacing.js (pure maths) · steps.js (apply+store) · message.js (LLM)
+  routes/            middleware.js · health · enroll · sync · companion
+scripts/seed.js      dummy data
+test/pacing.test.js  pure-logic tests (no database)
+analysis.sql         queries to run against a DB snapshot
+```
+
+## Run locally
 
 ```bash
 npm install
-npm start
-# http://127.0.0.1:3000/health
+npm start                 # http://127.0.0.1:3000/health
+npm run seed              # fill with dummy participants
+npm test                  # pacing + date tests, needs no database
 ```
 
-## Deploy to the VM
+Needs a `.env` (copy `.env.example`, fill in values). After any schema change,
+delete `companion.db`, `companion.db-wal`, `companion.db-shm` and re-seed —
+tables are only ever created, never altered.
 
-First time only — replace the hand-made folder with a git clone:
+## Deploy
 
-```bash
-ssh companion-vm
-sudo systemctl stop companion
-rm -rf ~/companion-server
-git clone <your-repo-url> ~/companion-server
-cd ~/companion-server
-npm install
-cp .env.example .env      # then edit .env with real values
-sudo systemctl start companion
-```
+Push to `main`; a GitLab Runner on the VM pulls, installs and restarts the
+`companion` service. Config comes from CI/CD variables written into `.env` on
+deploy. `better-sqlite3` compiles natively, so the VM needs `build-essential`
+and `python3`.
 
-Every deploy after that:
+## Analysis
 
-```bash
-ssh companion-vm
-cd ~/companion-server
-git pull
-npm install               # only needed if dependencies changed
-sudo systemctl restart companion
-```
+No study data is exposed over HTTP. Snapshot the DB over SSH and query it
+locally — see the header of `analysis.sql` for the exact commands.
 
 ## Notes
 
-- The app binds to `127.0.0.1` only; nginx is the public entry point.
+- Binds to `127.0.0.1` only; nginx is the public entry point.
 - Never commit `.env` or the SQLite files (see `.gitignore`).
-- systemd keeps the service running and restarts it after the weekly reboot.
