@@ -2,14 +2,14 @@ import { ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getHomeLayoutStyles } from "@/styles/global";
 import Background from "../../components/Background";
-import PlayerCard from "../../components/PlayerCard";
+import CompanionHeroCard from "../../components/CompanionHeroCard";
 import MessageBubbleCompanion from "@/components/MessageBubbleCompanion";
 import ReplyOptionsBox from "@/components/ReplyOptionsBox";
 
 export default function HomeScreen() {
     const { width, height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
-    const { styles, cardWidth } = getHomeLayoutStyles(
+    const { styles } = getHomeLayoutStyles(
         width,
         height,
         insets.top,
@@ -21,19 +21,11 @@ export default function HomeScreen() {
             <View style={styles.screen}>
 
                 <View style={styles.playersContainer}>
-                    <PlayerCard
+                    <CompanionHeroCard
                         name={"Companion"}
                         image={require("../../assets/images/companion.png")}
-                        steps={320}
-                        isCompanion={true}
-                        cardWidth={cardWidth}
-                    />
-                    <PlayerCard
-                        name={"Nathan"}
-                        image={require("../../assets/images/player.png")}
-                        steps={290}
-                        isCompanion={false}
-                        cardWidth={cardWidth}
+                        companionSteps={320}
+                        playerSteps={290}
                     />
                 </View>
 
