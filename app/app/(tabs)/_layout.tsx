@@ -56,6 +56,15 @@ function TabsLayoutContent() {
                     ),
                 }}
             />
+
+            <Tabs.Screen
+                name="servertest"
+                options={{
+                    tabBarIcon: ({ color }) => (
+                        <Ionicons name="bug" size={50} color={color} />
+                    ),
+                }}
+            />
         </Tabs>
     );
 }
