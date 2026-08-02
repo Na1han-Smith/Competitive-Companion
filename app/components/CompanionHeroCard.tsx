@@ -3,14 +3,12 @@ import { View, Text, Image, StyleSheet, useWindowDimensions } from "react-native
 import { clamp, appColors } from "@/styles/global";
 
 type Props = {
-    name: string;
     image: any;
     companionSteps: number;
     playerSteps: number;
 };
 
 export default function CompanionHeroCard({
-    name,
     image,
     companionSteps,
     playerSteps,
@@ -28,12 +26,6 @@ export default function CompanionHeroCard({
 
     return (
         <View style={styles.card}>
-            <View style={styles.banner}>
-                <Text style={styles.bannerText} numberOfLines={1}>
-                    {name}
-                </Text>
-            </View>
-
             <Image source={image} style={styles.image} />
 
             <View style={styles.statsContainer}>
@@ -70,21 +62,6 @@ const getStyles = (screenWidth: number) => {
             overflow: "hidden",
             borderWidth: clamp(screenWidth * 0.008, 2, 3),
             borderColor: appColors.companionSecondary,
-        },
-
-        banner: {
-            paddingVertical: clamp(screenWidth * 0.02, 6, 10),
-            paddingHorizontal: 10,
-            alignItems: "center",
-            backgroundColor: appColors.companionPrimary,
-            borderBottomWidth: 2,
-            borderBottomColor: appColors.companionSecondary,
-        },
-
-        bannerText: {
-            color: "white",
-            fontSize: clamp(screenWidth * 0.06, 18, 26),
-            fontWeight: "bold",
         },
 
         image: {

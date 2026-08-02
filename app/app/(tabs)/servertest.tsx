@@ -8,6 +8,7 @@ import {
     View,
 } from "react-native";
 import { apiBaseUrl, enroll, getHealth, isApiConfigured, sendMessage } from "@/api";
+import { useSession } from "@/hooks/useSession";
 
 // ***Dev-only screen - note to self:*** Delete this file and its tab in _layout.tsx before the study.
 
@@ -15,7 +16,7 @@ export default function ServerTestScreen() {
     const [nickname, setNickname] = useState("test-kea");
     const [password, setPassword] = useState("");
     const [reply, setReply] = useState("Not for long. I'm catching up.");
-    const [participantId, setParticipantId] = useState<string | null>(null);
+    const { participantId, setParticipantId } = useSession();
     const [busy, setBusy] = useState(false);
     const [log, setLog] = useState<string[]>([]);
 

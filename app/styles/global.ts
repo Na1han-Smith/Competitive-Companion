@@ -38,25 +38,25 @@ export const getHomeLayoutStyles = (
                 gap: cardGap,
                 justifyContent: "center",
                 alignItems: "flex-start",
-                paddingBottom: clamp(screenHeight * 0.012, 8, 16),
             },
 
             messagesSection: {
                 flex: 1,
                 width: "100%",
-                marginTop: clamp(screenHeight * 0.016, 10, 24),
+                marginTop: clamp(screenHeight * 0.006, 4, 8),
             },
 
             messagesContent: {
-                alignItems: "flex-start",
                 gap: clamp(screenHeight * 0.006, 4, 8),
-                paddingBottom: clamp(screenHeight * 0.012, 10, 16),
+                paddingBottom: clamp(screenHeight * 0.006, 4, 8),
             },
 
+            // The tab bar already covers the bottom inset, so don't add it again.
             replyContainer: {
-                width: "100%",
-                paddingTop: clamp(screenHeight * 0.008, 6, 10),
-                paddingBottom: safeBottom + clamp(screenHeight * 0.004, 2, 8),
+                width: "92%",
+                alignSelf: "center",
+                paddingTop: clamp(screenHeight * 0.006, 4, 8),
+                paddingBottom: clamp(screenHeight * 0.004, 2, 5),
             },
         }),
     };

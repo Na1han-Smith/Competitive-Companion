@@ -2,6 +2,7 @@ import { Tabs } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Entypo from "@expo/vector-icons/Entypo";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SessionProvider } from "@/hooks/useSession";
 
 function TabsLayoutContent() {
     const insets = useSafeAreaInsets();
@@ -14,17 +15,17 @@ function TabsLayoutContent() {
                 tabBarStyle: {
                     backgroundColor: "#0a4747",
                     borderTopWidth: 0,
-                    height: 80 + insets.bottom,
-                    paddingBottom: Math.max(insets.bottom, 10),
-                    paddingTop: 10,
+                    height: 48 + insets.bottom,
+                    paddingBottom: Math.max(insets.bottom, 4),
+                    paddingTop: 4,
                 },
                 tabBarItemStyle: {
                     justifyContent: "center",
                     alignItems: "center",
                 },
                 tabBarIconStyle: {
-                    width: 50,
-                    height: 50,
+                    width: 30,
+                    height: 30,
                 },
                 tabBarActiveTintColor: "#37d4af",
                 tabBarInactiveTintColor: "gray",
@@ -34,7 +35,7 @@ function TabsLayoutContent() {
                 name="history"
                 options={{
                     tabBarIcon: ({ color }) => (
-                        <Entypo name="area-graph" size={50} color={color} />
+                        <Entypo name="area-graph" size={28} color={color} />
                     ),
                 }}
             />
@@ -43,7 +44,7 @@ function TabsLayoutContent() {
                 name="index"
                 options={{
                     tabBarIcon: ({ color }) => (
-                        <Ionicons name="footsteps" size={50} color={color} />
+                        <Ionicons name="footsteps" size={28} color={color} />
                     ),
                 }}
             />
@@ -52,7 +53,7 @@ function TabsLayoutContent() {
                 name="reflection"
                 options={{
                     tabBarIcon: ({ color }) => (
-                        <Ionicons name="journal" size={50} color={color} />
+                        <Ionicons name="journal" size={28} color={color} />
                     ),
                 }}
             />
@@ -61,7 +62,7 @@ function TabsLayoutContent() {
                 name="servertest"
                 options={{
                     tabBarIcon: ({ color }) => (
-                        <Ionicons name="bug" size={50} color={color} />
+                        <Ionicons name="bug" size={28} color={color} />
                     ),
                 }}
             />
@@ -72,7 +73,9 @@ function TabsLayoutContent() {
 export default function TabLayout() {
     return (
         <SafeAreaProvider>
-            <TabsLayoutContent />
+            <SessionProvider>
+                <TabsLayoutContent />
+            </SessionProvider>
         </SafeAreaProvider>
     );
 }
