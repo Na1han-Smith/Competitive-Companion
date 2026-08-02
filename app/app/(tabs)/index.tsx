@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import {
-    ActivityIndicator,
     ScrollView,
     StyleSheet,
     Text,
@@ -16,6 +15,8 @@ import MessageBubbleUser from "@/components/MessageBubbleUser";
 import ReplyOptionsBox from "@/components/ReplyOptionsBox";
 import { sendMessage, type FeedMessage } from "@/api";
 import { useSession } from "@/hooks/useSession";
+
+const TYPING_PAUSE_MS = 700;
 
 function shortTime(iso: string) {
     const d = new Date(iso);
@@ -46,16 +47,22 @@ export default function HomeScreen() {
             setError("Enroll on the dev tab first.");
             return;
         }
+        // Show the player's own bubble straight away, don't wait on the server.
+        const pending: FeedMessage = {
+            id: -Date.now(),
+            sender: "user",
+            text,
+            createdAt: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, pending]);
         setSending(true);
         setError(null);
         try {
             const r = await sendMessage(participantId, text);
-            setMessages((prev) => [
-                ...prev,
-                ...(r.userMessage ? [r.userMessage] : []),
-                r.companionMessage,
-            ]);
+            await new Promise((resolve) => setTimeout(resolve, TYPING_PAUSE_MS));
+            setMessages((prev) => [...prev, r.companionMessage]);
         } catch (e: any) {
+            setMessages((prev) => prev.filter((m) => m.id !== pending.id));
             setError(e?.message ?? "Could not send that.");
         } finally {
             setSending(false);
@@ -95,7 +102,9 @@ export default function HomeScreen() {
                         )
                     )}
 
-                    {sending ? <ActivityIndicator style={local.spinner} /> : null}
+                    {sending ? (
+                        <Text style={local.typing}>Companion is typing…</Text>
+                    ) : null}
 
                     {error ? <Text style={local.error}>{error}</Text> : null}
                 </ScrollView>
@@ -115,7 +124,16 @@ export default function HomeScreen() {
 }
 
 const local = StyleSheet.create({
-    spinner: { marginVertical: 12 },
+    typing: {
+        alignSelf: "flex-start",
+        fontSize: 14,
+        fontStyle: "italic",
+        color: "#444444",
+        backgroundColor: "rgba(255,255,255,0.92)",
+        borderRadius: 16,
+        paddingVertical: 8,
+        paddingHorizontal: 14,
+    },
     error: {
         fontSize: 13,
         color: "#ffffff",
