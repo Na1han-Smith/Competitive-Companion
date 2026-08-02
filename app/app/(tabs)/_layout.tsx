@@ -59,10 +59,10 @@ function TabsLayoutContent() {
             />
 
             <Tabs.Screen
-                name="servertest"
+                name="info"
                 options={{
                     tabBarIcon: ({ color }) => (
-                        <Ionicons name="bug" size={28} color={color} />
+                        <Ionicons name="information-circle" size={28} color={color} />
                     ),
                 }}
             />
