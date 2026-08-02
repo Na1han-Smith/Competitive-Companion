@@ -132,9 +132,16 @@ const _insertMessage = db.prepare(
 const _recentMessages = db.prepare(
     'SELECT role, content FROM messages WHERE participant_id = ? ORDER BY created_at DESC LIMIT ?'
 );
+const _messageHistory = db.prepare(
+    `SELECT id, role, content, created_at FROM messages
+     WHERE participant_id = ? ORDER BY created_at DESC LIMIT ?`
+);
 
+/** Returns the stored row so callers can echo it to the app. */
 function addMessage(participantId, role, content) {
-    _insertMessage.run(participantId, role, content, Date.now());
+    const createdAt = Date.now();
+    const info = _insertMessage.run(participantId, role, content, createdAt);
+    return { id: Number(info.lastInsertRowid), role, content, created_at: createdAt };
 }
 
 /** Oldest-first, which is the order chat models expect. */
@@ -142,10 +149,15 @@ function recentMessages(participantId, limit = 10) {
     return _recentMessages.all(participantId, limit).reverse();
 }
 
+/** Oldest-first, for rendering the participant's chat history in the app. */
+function messageHistory(participantId, limit = 50) {
+    return _messageHistory.all(participantId, limit).reverse();
+}
+
 module.exports = {
     transaction,
     createParticipant, getParticipant, getParticipantByNickname,
     recordUserSteps, recordCompanionSteps, recordUsage,
     getDay, getDayLog,
-    addMessage, recentMessages,
+    addMessage, recentMessages, messageHistory,
 };

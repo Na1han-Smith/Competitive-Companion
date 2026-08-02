@@ -21,6 +21,20 @@ function withinMessageLimit(participantId, today) {
     return true;
 }
 
+const asFeedMessage = (m) => ({
+    id: m.id,
+    sender: m.role,
+    text: m.content,
+    createdAt: new Date(m.created_at).toISOString(),
+});
+
+/** Body: { participantId, limit? }. POST so the id stays out of nginx logs. */
+router.post('/companion/history', requireParticipant, (req, res) => {
+    const raw = Number(req.body?.limit);
+    const limit = Number.isFinite(raw) ? Math.min(Math.max(Math.trunc(raw), 1), 200) : 50;
+    res.json({ messages: db.messageHistory(req.participant.id, limit).map(asFeedMessage) });
+});
+
 /**
  * Body: { participantId, timeOfDay?, userReply? }
  * Steps, group and history all come from the database, not the client.
@@ -36,8 +50,9 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
     const history = db
         .recentMessages(p.id, 10)
         .map((m) => ({ sender: m.role, text: m.content }));
+    let storedReply = null;
     if (userReply) {
-        db.addMessage(p.id, 'user', userReply);
+        storedReply = db.addMessage(p.id, 'user', userReply);
         db.recordUsage(p.id, today, { messagesSent: 1 });
     }
     const result = await generateCompanionMessage({
@@ -48,8 +63,12 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
         history,
         userReply,
     });
-    db.addMessage(p.id, 'companion', result.message);
-    res.json(result);
+    const stored = db.addMessage(p.id, 'companion', result.message);
+    res.json({
+        ...result,
+        userMessage: storedReply ? asFeedMessage(storedReply) : null,
+        companionMessage: asFeedMessage(stored),
+    });
 }));
 
 module.exports = router;
