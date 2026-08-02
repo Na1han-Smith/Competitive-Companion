@@ -119,3 +119,55 @@ FROM messages m
 JOIN participants p ON p.id = m.participant_id
 WHERE m.role = 'user'
 ORDER BY m.created_at;
+
+
+-- 7. Daily reflection scales by group ----------------------------------------
+
+-- study_group  responses  avg_d1  avg_d2  avg_d3  avg_d4  avg_d5  avg_d6
+-- GA           14         5.21    4.86    5.07    4.64    5.00    2.14
+-- GB           17         5.53    5.29    5.65    5.12    5.41    1.94
+-- GC           12         4.92    3.75    4.17    3.83    4.58    2.50
+
+SELECT
+  p.study_group,
+  COUNT(*)              AS responses,
+  ROUND(AVG(r.d1), 2)   AS avg_d1,
+  ROUND(AVG(r.d2), 2)   AS avg_d2,
+  ROUND(AVG(r.d3), 2)   AS avg_d3,
+  ROUND(AVG(r.d4), 2)   AS avg_d4,
+  ROUND(AVG(r.d5), 2)   AS avg_d5,
+  ROUND(AVG(r.d6), 2)   AS avg_d6
+FROM reflections r
+JOIN participants p ON p.id = r.participant_id
+GROUP BY p.study_group
+ORDER BY p.study_group;
+
+
+-- 8. D8 factor frequencies — d8 is a JSON array, so unpack it with json_each --
+
+-- factor                     times_selected  participants
+-- Weather                    19              6
+-- Tiredness or low energy    14              5
+-- Work or university schedule 11             4
+-- ...
+
+SELECT
+  j.value                       AS factor,
+  COUNT(*)                      AS times_selected,
+  COUNT(DISTINCT r.participant_id) AS participants
+FROM reflections r, json_each(r.d8) j
+GROUP BY j.value
+ORDER BY times_selected DESC;
+
+
+-- 9. Reflection compliance — who is skipping the daily survey ----------------
+
+SELECT
+  p.nickname,
+  p.study_group,
+  COUNT(r.date_local) AS reflections_submitted,
+  MAX(r.date_local)   AS last_submitted
+FROM participants p
+LEFT JOIN reflections r ON r.participant_id = p.id
+GROUP BY p.id, p.nickname, p.study_group
+ORDER BY reflections_submitted;

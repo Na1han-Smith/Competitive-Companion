@@ -8,6 +8,7 @@ app.use(require('./routes/health'));
 app.use(require('./routes/enroll'));
 app.use(require('./routes/sync'));
 app.use(require('./routes/companion'));
+app.use(require('./routes/reflection'));
 
 app.use((err, req, res, next) => {
     console.error('Unhandled error:', err);

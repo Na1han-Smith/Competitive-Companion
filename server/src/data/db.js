@@ -37,6 +37,22 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS idx_messages_participant
   ON messages (participant_id, created_at);
+
+CREATE TABLE IF NOT EXISTS reflections (
+  participant_id  TEXT    NOT NULL REFERENCES participants(id),
+  date_local      TEXT    NOT NULL,
+  d1              INTEGER NOT NULL CHECK (d1 BETWEEN 1 AND 7),
+  d2              INTEGER NOT NULL CHECK (d2 BETWEEN 1 AND 7),
+  d3              INTEGER NOT NULL CHECK (d3 BETWEEN 1 AND 7),
+  d4              INTEGER NOT NULL CHECK (d4 BETWEEN 1 AND 7),
+  d5              INTEGER NOT NULL CHECK (d5 BETWEEN 1 AND 7),
+  d6              INTEGER NOT NULL CHECK (d6 BETWEEN 1 AND 7),
+  d7              TEXT,
+  d8              TEXT    NOT NULL DEFAULT '[]',
+  d9              TEXT,
+  submitted_at    INTEGER NOT NULL,
+  PRIMARY KEY (participant_id, date_local)
+);
 `);
 
 function transaction(fn) {
@@ -154,10 +170,42 @@ function messageHistory(participantId, limit = 50) {
     return _messageHistory.all(participantId, limit).reverse();
 }
 
+// --- reflections -----------------------------------------------------------
+const _upsertReflection = db.prepare(`
+  INSERT INTO reflections (participant_id, date_local, d1, d2, d3, d4, d5, d6,
+                           d7, d8, d9, submitted_at)
+  VALUES (@participantId, @dateLocal, @d1, @d2, @d3, @d4, @d5, @d6,
+          @d7, @d8, @d9, @submittedAt)
+  ON CONFLICT(participant_id, date_local) DO UPDATE SET
+    d1 = excluded.d1, d2 = excluded.d2, d3 = excluded.d3,
+    d4 = excluded.d4, d5 = excluded.d5, d6 = excluded.d6,
+    d7 = excluded.d7, d8 = excluded.d8, d9 = excluded.d9,
+    submitted_at = excluded.submitted_at
+`);
+
+const _getReflection = db.prepare(
+    'SELECT * FROM reflections WHERE participant_id = ? AND date_local = ?'
+);
+
+/** Resubmitting the same day overwrites the earlier answers. */
+function saveReflection(participantId, dateLocal, answers) {
+    _upsertReflection.run({
+        participantId, dateLocal, ...answers,
+        d8: JSON.stringify(answers.d8),
+        submittedAt: Date.now(),
+    });
+    return _getReflection.get(participantId, dateLocal);
+}
+
+function getReflection(participantId, dateLocal) {
+    return _getReflection.get(participantId, dateLocal);
+}
+
 module.exports = {
     transaction,
     createParticipant, getParticipant, getParticipantByNickname,
     recordUserSteps, recordCompanionSteps, recordUsage,
     getDay, getDayLog,
     addMessage, recentMessages, messageHistory,
+    saveReflection, getReflection,
 };
