@@ -4,12 +4,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Polyline, Text as SvgText } from "react-native-svg";
 import { appColors, getHomeLayoutStyles } from "@/styles/global";
 import Background from "../../components/Background";
-
-const days = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-const companionSteps = [7200, 7600, 8100, 7900, 8500, 8800, 9100, 9400, 9700, 10000];
-const playerSteps = [6500, 7000, 7800, 8200, 8000, 8700, 9300, 9000, 9800, 10500];
+import { useSession } from "@/hooks/useSession";
 
 export default function HistoryScreen() {
+    const { days: rows } = useSession();
+    const ordered = [...rows].sort((a, b) => a.day_number - b.day_number);
+    const days = ordered.map((r) => r.day_number);
+    const companionSteps = ordered.map((r) => r.companion_steps);
+    const playerSteps = ordered.map((r) => r.user_steps);
+    // A polyline needs two points, and getX divides by days.length - 1.
+    const hasData = ordered.length >= 2;
+
     const { width, height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const { styles } = getHomeLayoutStyles(
@@ -43,13 +48,18 @@ export default function HistoryScreen() {
                         style={chartStyles.graphWrapper}
                         onLayout={handleGraphLayout}
                     >
-                        {graphSize.width > 0 && graphSize.height > 0 && (
+                        {graphSize.width > 0 && graphSize.height > 0 && hasData ? (
                             <StepLineGraph
                                 width={graphSize.width}
                                 height={graphSize.height}
+                                days={days}
                                 companionSteps={companionSteps}
                                 playerSteps={playerSteps}
                             />
+                        ) : (
+                            <Text style={chartStyles.empty}>
+                                Your step history appears here once the study is under way.
+                            </Text>
                         )}
                     </View>
 
@@ -66,6 +76,7 @@ export default function HistoryScreen() {
 type StepLineGraphProps = {
     width: number;
     height: number;
+    days: number[];
     companionSteps: number[];
     playerSteps: number[];
 };
@@ -73,6 +84,7 @@ type StepLineGraphProps = {
 function StepLineGraph({
                            width,
                            height,
+                           days,
                            companionSteps,
                            playerSteps,
                        }: StepLineGraphProps) {
@@ -264,6 +276,14 @@ const chartStyles = StyleSheet.create({
     graphWrapper: {
         flex: 1,
         width: "100%",
+    },
+
+    empty: {
+        flex: 1,
+        textAlign: "center",
+        textAlignVertical: "center",
+        color: "#555555",
+        paddingHorizontal: 24,
     },
 
     legend: {

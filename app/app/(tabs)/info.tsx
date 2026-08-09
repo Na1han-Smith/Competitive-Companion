@@ -22,7 +22,7 @@ const HOW_TO_USE = [
 
 export default function InfoScreen() {
     const insets = useSafeAreaInsets();
-    const { participantId, setParticipantId } = useSession();
+    const { participantId, setEnrolment } = useSession();
 
     const [nickname, setNickname] = useState("");
     const [password, setPassword] = useState("");
@@ -36,7 +36,11 @@ export default function InfoScreen() {
         setError(null);
         try {
             const r = await enroll(nickname.trim(), password.trim());
-            setParticipantId(r.participantId);
+            setEnrolment({
+                participantId: r.participantId,
+                startDate: r.startDate,
+                studyDays: r.studyDays,
+            });
             setNickname(r.nickname);
             setGroup(r.group);
         } catch (e: any) {

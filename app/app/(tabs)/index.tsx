@@ -30,7 +30,7 @@ export default function HomeScreen() {
     const insets = useSafeAreaInsets();
     const { styles } = getHomeLayoutStyles(width, height, insets.top, insets.bottom);
 
-    const { participantId } = useSession();
+    const { participantId, todaySteps, today, stepsError } = useSession();
     const [messages, setMessages] = useState<FeedMessage[]>([]);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export default function HomeScreen() {
     async function onSend(text: string) {
         if (sending) return;
         if (!participantId) {
-            setError("Enroll on the dev tab first.");
+            setError("Enrol on the info tab first.");
             return;
         }
         // Show the player's own bubble straight away, don't wait on the server.
@@ -75,8 +75,8 @@ export default function HomeScreen() {
                 <View style={styles.playersContainer}>
                     <CompanionHeroCard
                         image={require("../../assets/images/companion.png")}
-                        companionSteps={320}
-                        playerSteps={290}
+                        companionSteps={today?.companion_steps ?? 0}
+                        playerSteps={todaySteps}
                     />
                 </View>
 
@@ -107,6 +107,8 @@ export default function HomeScreen() {
                     ) : null}
 
                     {error ? <Text style={local.error}>{error}</Text> : null}
+
+                    {stepsError ? <Text style={local.error}>{stepsError}</Text> : null}
                 </ScrollView>
 
                 <View style={styles.replyContainer}>

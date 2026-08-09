@@ -8,10 +8,25 @@
     "scheme": "companionapp",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "owner": "na1han",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "nz.ac.canterbury.companionapp",
+      "infoPlist": {
+        "NSHealthShareUsageDescription": "Companion reads your daily step count so you can compete against your companion."
+      }
     },
     "android": {
+      "package": "nz.ac.canterbury.companionapp",
+      "permissions": [
+        "android.permission.health.READ_STEPS",
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.health.READ_STEPS",
+        "android.permission.ACTIVITY_RECOGNITION"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -38,11 +53,35 @@
             "backgroundColor": "#000000"
           }
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "react-native-health",
+        {
+          "isClinicalDataEnabled": false,
+          "healthSharePermission": "Companion reads your daily step count so you can compete against your companion."
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "69d1f28c-c237-47dc-8cbd-7067fcbc3bf4"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/69d1f28c-c237-47dc-8cbd-7067fcbc3bf4"
     }
   }
 }

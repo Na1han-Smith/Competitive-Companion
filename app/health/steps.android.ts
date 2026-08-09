@@ -1,0 +1,41 @@
+import {
+    aggregateGroupByPeriod,
+    getSdkStatus,
+    initialize,
+    requestPermission,
+    SdkAvailabilityStatus,
+} from "react-native-health-connect";
+import { localDate, startOfDayAgo } from "./localDate";
+import type { DailySteps } from "./steps";
+
+export async function isStepsAvailable() {
+    return (await getSdkStatus()) === SdkAvailabilityStatus.SDK_AVAILABLE;
+}
+
+export async function requestStepPermission() {
+    if (!(await isStepsAvailable())) return false;
+    await initialize();
+    const granted = await requestPermission([{ accessType: "read", recordType: "Steps" }]);
+    return granted.some((p) => "recordType" in p && p.recordType === "Steps");
+}
+
+export async function getDailySteps(days: number): Promise<DailySteps[]> {
+    if (!(await isStepsAvailable())) return [];
+    await initialize();
+    // Aggregate, not readRecords: Health Connect only de-duplicates overlapping writers
+    // (Samsung Health and Garmin both pushing steps) inside aggregation. Raw records
+    // double-count.
+    const groups = await aggregateGroupByPeriod({
+        recordType: "Steps",
+        timeRangeFilter: {
+            operator: "between",
+            startTime: startOfDayAgo(days - 1).toISOString(),
+            endTime: new Date().toISOString(),
+        },
+        timeRangeSlicer: { period: "DAYS", length: 1 },
+    });
+    return groups.map((g) => ({
+        date: localDate(new Date(g.startTime)),
+        steps: Math.round(g.result.COUNT_TOTAL ?? 0),
+    }));
+}

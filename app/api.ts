@@ -39,10 +39,33 @@ export function getHealth() {
 }
 
 export function enroll(nickname: string, groupPassword: string) {
-    return post<{ participantId: string; nickname: string; group: string; resumed: boolean }>(
-        "/enroll",
-        { nickname, groupPassword }
-    );
+    return post<{
+        participantId: string;
+        nickname: string;
+        group: string;
+        startDate: string;
+        studyDays: number;
+        resumed: boolean;
+    }>("/enroll", { nickname, groupPassword });
+}
+
+export type DayRow = {
+    date_local: string;
+    user_steps: number;
+    companion_steps: number;
+    day_number: number;
+};
+
+export function sync(
+    participantId: string,
+    days: { date: string; steps: number }[],
+    appOpen = false
+) {
+    return post<{ today: DayRow | null; days: DayRow[] }>("/sync", {
+        participantId,
+        days,
+        appOpen,
+    });
 }
 
 // The companion calls an LLM, so this one is slow.
