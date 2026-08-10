@@ -4,16 +4,21 @@ import { clamp, appColors } from "@/styles/global";
 
 type Props = {
     time: string;
+    date: string;
     message: string;
 };
 
-export default function MessageBubbleUser({ time, message }: Props) {
+export default function MessageBubbleUser({ time, date, message }: Props) {
     const { width } = useWindowDimensions();
     const styles = useMemo(() => getStyles(width), [width]);
 
     return (
         <View style={styles.bubble}>
-            <Text style={styles.text}>{time}</Text>
+            <View style={styles.header}>
+                <Text style={styles.date}>{date}</Text>
+                <Text style={styles.text}>{time}</Text>
+            </View>
+
             <Text style={styles.text}>{message}</Text>
         </View>
     );
@@ -36,10 +41,23 @@ const getStyles = (screenWidth: number) => {
             marginBottom: clamp(screenWidth * 0.006, 2, 4),
         },
 
+        header: {
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            gap: clamp(screenWidth * 0.018, 5, 8),
+            marginBottom: clamp(screenWidth * 0.008, 3, 5),
+        },
+
         text: {
             fontSize: clamp(screenWidth * 0.041, 15, 17),
             color: "#111111",
             textAlign: "right",
+        },
+
+        date: {
+            fontSize: clamp(screenWidth * 0.034, 12, 14),
+            color: "#7a7a7a",
         },
     });
 };

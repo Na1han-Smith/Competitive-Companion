@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { View, Text, Image, StyleSheet, useWindowDimensions } from "react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import Animated, {
     Easing,
     useAnimatedStyle,
@@ -15,24 +16,23 @@ type Props = {
     image: any;
     companionSteps: number;
     playerSteps: number;
+    offline?: boolean;
 };
 
 export default function CompanionHeroCard({
     image,
     companionSteps,
     playerSteps,
+    offline = false,
 }: Props) {
     const { width } = useWindowDimensions();
     const styles = useMemo(() => getStyles(width), [width]);
-
     const bob = useSharedValue(0);
     const sway = useSharedValue(0);
     const pop = useSharedValue(0);
 
     useEffect(() => {
         const ease = Easing.inOut(Easing.quad);
-        // Deliberately mismatched periods so the two loops drift apart instead of
-        // locking into an obvious repeat.
         bob.value = withRepeat(withTiming(1, { duration: 1100, easing: ease }), -1, true);
         sway.value = withRepeat(withTiming(1, { duration: 1700, easing: ease }), -1, true);
         pop.value = withRepeat(
@@ -64,11 +64,12 @@ export default function CompanionHeroCard({
 
     return (
         <View style={styles.card}>
-            <Animated.View style={[styles.stage, idle]}>
-                <Image source={image} style={styles.image} />
-            </Animated.View>
+            <View style={offline ? styles.dimmed : undefined}>
+                <Animated.View style={[styles.stage, idle]}>
+                    <Image source={image} style={styles.image} />
+                </Animated.View>
 
-            <View style={styles.statsContainer}>
+                <View style={styles.statsContainer}>
                 <View style={styles.statBlock}>
                     <Text style={styles.statLabel}>Companion</Text>
                     <Text style={[styles.statValue, { color: appColors.companionSecondary }]}>
@@ -84,11 +85,19 @@ export default function CompanionHeroCard({
                         {playerSteps.toLocaleString()}
                     </Text>
                 </View>
+                </View>
+
+                <View style={styles.statusBar}>
+                    <Text style={styles.statusText}>{statusText}</Text>
+                </View>
             </View>
 
-            <View style={styles.statusBar}>
-                <Text style={styles.statusText}>{statusText}</Text>
-            </View>
+            {offline ? (
+                <View style={styles.offline}>
+                    <MaterialIcons name="wifi-off" size={34} color="#ffffff" />
+                    <Text style={styles.offlineText}>Please connect to the internet</Text>
+                </View>
+            ) : null}
         </View>
     );
 }
@@ -104,8 +113,6 @@ const getStyles = (screenWidth: number) => {
             borderColor: appColors.companionSecondary,
         },
 
-        // Pivot at the feet, so the sway reads as leaning and the pop as landing
-        // rather than the whole character wobbling about its middle.
         stage: {
             transformOrigin: "bottom center",
         },
@@ -156,6 +163,26 @@ const getStyles = (screenWidth: number) => {
             color: "white",
             fontSize: clamp(screenWidth * 0.037, 13, 16),
             fontWeight: "600",
+        },
+
+        dimmed: {
+            opacity: 0.25,
+        },
+
+        offline: {
+            ...StyleSheet.absoluteFillObject,
+            alignItems: "center",
+            justifyContent: "center",
+            gap: clamp(screenWidth * 0.02, 6, 10),
+            paddingHorizontal: clamp(screenWidth * 0.06, 20, 32),
+            backgroundColor: "rgba(0,0,0,0.35)",
+        },
+
+        offlineText: {
+            color: "#ffffff",
+            fontSize: clamp(screenWidth * 0.042, 15, 18),
+            fontWeight: "600",
+            textAlign: "center",
         },
     });
 };

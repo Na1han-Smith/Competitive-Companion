@@ -13,13 +13,21 @@ import CompanionHeroCard from "../../components/CompanionHeroCard";
 import MessageBubbleCompanion from "@/components/MessageBubbleCompanion";
 import MessageBubbleUser from "@/components/MessageBubbleUser";
 import ReplyOptionsBox from "@/components/ReplyOptionsBox";
-import { sendMessage, type FeedMessage } from "@/api";
+import { isUnreachable, sendMessage, type FeedMessage } from "@/api";
 import { useSession } from "@/hooks/useSession";
 
 const TYPING_PAUSE_MS = 700;
-
-// Shown before the companion has said anything, so they can't react to it yet.
 const OPENING_REPLIES: [string, string] = ["How are we doing?", "Ready for today?"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function shortDate(iso: string) {
+    const d = new Date(iso);
+    if (d.toDateString() === new Date().toDateString()) return "Today";
+    const n = d.getDate();
+    const tens = n % 100;
+    const suffix = tens >= 11 && tens <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th";
+    return `${n}${suffix} ${MONTHS[d.getMonth()]}`;
+}
 
 function shortTime(iso: string) {
     const d = new Date(iso);
@@ -33,7 +41,7 @@ export default function HomeScreen() {
     const insets = useSafeAreaInsets();
     const { styles } = getHomeLayoutStyles(width, height, insets.top, insets.bottom);
 
-    const { participantId, todaySteps, today, stepsError } = useSession();
+    const { participantId, todaySteps, today, stepsError, online, setOnline } = useSession();
     const [messages, setMessages] = useState<FeedMessage[]>([]);
     const [replies, setReplies] = useState<[string, string]>(OPENING_REPLIES);
     const [sending, setSending] = useState(false);
@@ -51,7 +59,6 @@ export default function HomeScreen() {
             setError("Enrol on the info tab first.");
             return;
         }
-        // Show the player's own bubble straight away, don't wait on the server.
         const pending: FeedMessage = {
             id: -Date.now(),
             sender: "user",
@@ -68,7 +75,12 @@ export default function HomeScreen() {
             setReplies(r.replies);
         } catch (e: any) {
             setMessages((prev) => prev.filter((m) => m.id !== pending.id));
-            setError(e?.message ?? "Could not send that.");
+            if (isUnreachable(e)) {
+                setOnline(false);
+                setError("Message not sent — you're offline.");
+            } else {
+                setError(e?.message ?? "Could not send that.");
+            }
         } finally {
             setSending(false);
         }
@@ -82,6 +94,7 @@ export default function HomeScreen() {
                         image={require("../../assets/images/companion.png")}
                         companionSteps={today?.companion_steps ?? 0}
                         playerSteps={todaySteps}
+                        offline={!online}
                     />
                 </View>
 
@@ -96,12 +109,14 @@ export default function HomeScreen() {
                             <MessageBubbleCompanion
                                 key={m.id}
                                 time={shortTime(m.createdAt)}
+                                date={shortDate(m.createdAt)}
                                 message={m.text}
                             />
                         ) : (
                             <MessageBubbleUser
                                 key={m.id}
                                 time={shortTime(m.createdAt)}
+                                date={shortDate(m.createdAt)}
                                 message={m.text}
                             />
                         )

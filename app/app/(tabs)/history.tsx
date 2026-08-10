@@ -2,18 +2,17 @@ import { useState } from "react";
 import { LayoutChangeEvent, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Polyline, Text as SvgText } from "react-native-svg";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { appColors, getHomeLayoutStyles } from "@/styles/global";
 import Background from "../../components/Background";
 import { useSession } from "@/hooks/useSession";
+import type { DayRow } from "@/api";
 
 export default function HistoryScreen() {
-    const { days: rows } = useSession();
-    const ordered = [...rows].sort((a, b) => a.day_number - b.day_number);
-    const days = ordered.map((r) => r.day_number);
-    const companionSteps = ordered.map((r) => r.companion_steps);
-    const playerSteps = ordered.map((r) => r.user_steps);
-    // A polyline needs two points, and getX divides by days.length - 1.
-    const hasData = ordered.length >= 2;
+    const { days: rows, studyDays, online } = useSession();
+    const points = [...rows]
+        .filter((r) => r.day_number >= 1 && r.day_number <= studyDays)
+        .sort((a, b) => a.day_number - b.day_number);
 
     const { width, height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
@@ -31,7 +30,6 @@ export default function HistoryScreen() {
 
     const handleGraphLayout = (event: LayoutChangeEvent) => {
         const { width, height } = event.nativeEvent.layout;
-
         setGraphSize({
             width,
             height,
@@ -42,31 +40,37 @@ export default function HistoryScreen() {
         <Background>
             <View style={styles.screen}>
                 <View style={chartStyles.card}>
-                    <Text style={chartStyles.title}>Step History</Text>
+                    <View style={[chartStyles.content, online ? null : chartStyles.dimmed]}>
+                        <Text style={chartStyles.title}>Step History</Text>
 
-                    <View
-                        style={chartStyles.graphWrapper}
-                        onLayout={handleGraphLayout}
-                    >
-                        {graphSize.width > 0 && graphSize.height > 0 && hasData ? (
-                            <StepLineGraph
-                                width={graphSize.width}
-                                height={graphSize.height}
-                                days={days}
-                                companionSteps={companionSteps}
-                                playerSteps={playerSteps}
-                            />
-                        ) : (
-                            <Text style={chartStyles.empty}>
-                                Your step history appears here once the study is under way.
+                        <View
+                            style={chartStyles.graphWrapper}
+                            onLayout={handleGraphLayout}
+                        >
+                            {graphSize.width > 0 && graphSize.height > 0 ? (
+                                <StepLineGraph
+                                    width={graphSize.width}
+                                    height={graphSize.height}
+                                    studyDays={studyDays}
+                                    points={points}
+                                />
+                            ) : null}
+                        </View>
+
+                        <View style={chartStyles.legend}>
+                            <Text style={chartStyles.companionLegend}>● Companion</Text>
+                            <Text style={chartStyles.playerLegend}>● You</Text>
+                        </View>
+                    </View>
+
+                    {online ? null : (
+                        <View style={chartStyles.offline}>
+                            <MaterialIcons name="wifi-off" size={34} color="#ffffff" />
+                            <Text style={chartStyles.offlineText}>
+                                Please connect to the internet
                             </Text>
-                        )}
-                    </View>
-
-                    <View style={chartStyles.legend}>
-                        <Text style={chartStyles.companionLegend}>● Companion</Text>
-                        <Text style={chartStyles.playerLegend}>● You</Text>
-                    </View>
+                        </View>
+                    )}
                 </View>
             </View>
         </Background>
@@ -76,18 +80,11 @@ export default function HistoryScreen() {
 type StepLineGraphProps = {
     width: number;
     height: number;
-    days: number[];
-    companionSteps: number[];
-    playerSteps: number[];
+    studyDays: number;
+    points: DayRow[];
 };
 
-function StepLineGraph({
-                           width,
-                           height,
-                           days,
-                           companionSteps,
-                           playerSteps,
-                       }: StepLineGraphProps) {
+function StepLineGraph({ width, height, studyDays, points }: StepLineGraphProps) {
     const paddingLeft = 54;
     const paddingRight = 18;
     const paddingTop = 20;
@@ -96,10 +93,15 @@ function StepLineGraph({
     const graphWidth = width - paddingLeft - paddingRight;
     const graphHeight = height - paddingTop - paddingBottom;
 
-    const allSteps = [...companionSteps, ...playerSteps];
+    const days = Array.from({ length: studyDays }, (_, i) => i + 1);
+    const allSteps = points.flatMap((p) => [p.companion_steps, p.user_steps]);
 
-    const maxSteps = Math.ceil(Math.max(...allSteps) / 1000) * 1000;
-    const minSteps = Math.max(0, Math.floor(Math.min(...allSteps) / 1000) * 1000 - 1000);
+    const maxSteps = allSteps.length
+        ? Math.max(1000, Math.ceil(Math.max(...allSteps) / 1000) * 1000)
+        : 10000;
+    const minSteps = allSteps.length
+        ? Math.max(0, Math.floor(Math.min(...allSteps) / 1000) * 1000 - 1000)
+        : 0;
 
     const stepRange = maxSteps - minSteps;
     const yStep = stepRange <= 6000 ? 1000 : 2000;
@@ -117,8 +119,8 @@ function StepLineGraph({
     const yAxisLabelX = 14;
     const yAxisLabelY = paddingTop + graphHeight / 2;
 
-    const getX = (index: number) => {
-        return paddingLeft + (index / (days.length - 1)) * graphWidth;
+    const getX = (day: number) => {
+        return paddingLeft + ((day - 1) / Math.max(1, studyDays - 1)) * graphWidth;
     };
 
     const getY = (steps: number) => {
@@ -129,10 +131,8 @@ function StepLineGraph({
         );
     };
 
-    const getPoints = (steps: number[]) => {
-        return steps
-            .map((step, index) => `${getX(index)},${getY(step)}`)
-            .join(" ");
+    const getPoints = (pick: (r: DayRow) => number) => {
+        return points.map((r) => `${getX(r.day_number)},${getY(pick(r))}`).join(" ");
     };
 
     return (
@@ -179,10 +179,10 @@ function StepLineGraph({
             />
 
             {/* X labels */}
-            {days.map((day, index) => (
+            {days.map((day) => (
                 <SvgText
                     key={day}
-                    x={getX(index)}
+                    x={getX(day)}
                     y={paddingTop + graphHeight + 22}
                     fontSize="11"
                     textAnchor="middle"
@@ -193,7 +193,7 @@ function StepLineGraph({
 
             {/* Companion line */}
             <Polyline
-                points={getPoints(companionSteps)}
+                points={getPoints((r) => r.companion_steps)}
                 fill="none"
                 stroke={appColors.companionPrimary}
                 strokeWidth={3}
@@ -201,29 +201,29 @@ function StepLineGraph({
 
             {/* Player line */}
             <Polyline
-                points={getPoints(playerSteps)}
+                points={getPoints((r) => r.user_steps)}
                 fill="none"
                 stroke={appColors.playerPrimary}
                 strokeWidth={3}
             />
 
             {/* Companion dots */}
-            {companionSteps.map((step, index) => (
+            {points.map((r) => (
                 <Circle
-                    key={`companion-${index}`}
-                    cx={getX(index)}
-                    cy={getY(step)}
+                    key={`companion-${r.day_number}`}
+                    cx={getX(r.day_number)}
+                    cy={getY(r.companion_steps)}
                     r={4}
                     fill={appColors.companionPrimary}
                 />
             ))}
 
             {/* Player dots */}
-            {playerSteps.map((step, index) => (
+            {points.map((r) => (
                 <Circle
-                    key={`player-${index}`}
-                    cx={getX(index)}
-                    cy={getY(step)}
+                    key={`player-${r.day_number}`}
+                    cx={getX(r.day_number)}
+                    cy={getY(r.user_steps)}
                     r={4}
                     fill={appColors.playerPrimary}
                 />
@@ -284,6 +284,31 @@ const chartStyles = StyleSheet.create({
         textAlignVertical: "center",
         color: "#555555",
         paddingHorizontal: 24,
+    },
+
+    content: {
+        flex: 1,
+    },
+
+    dimmed: {
+        opacity: 0.25,
+    },
+
+    offline: {
+        ...StyleSheet.absoluteFillObject,
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+        paddingHorizontal: 24,
+        backgroundColor: "rgba(0,0,0,0.35)",
+        borderRadius: 15,
+    },
+
+    offlineText: {
+        color: "#ffffff",
+        fontSize: 16,
+        fontWeight: "600",
+        textAlign: "center",
     },
 
     legend: {

@@ -3,6 +3,10 @@ const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
 export const apiBaseUrl = BASE;
 export const isApiConfigured = BASE.length > 0;
 
+/** True only when the request never landed — not for errors the server returned. */
+export const isUnreachable = (e: any) =>
+    typeof e?.message === "string" && e.message.startsWith("Could not reach");
+
 export type FeedMessage = {
     id: number;
     sender: "companion" | "user";
@@ -34,8 +38,18 @@ async function post<T>(path: string, body: object, timeoutMs = 15000): Promise<T
     return data as T;
 }
 
-export function getHealth() {
-    return fetch(`${BASE}/health`).then((r) => r.json());
+// Needs its own timeout: a dead network often hangs rather than failing, and a ping
+// that never settles leaves the app believing whatever it last thought.
+export async function getHealth(timeoutMs = 5000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        const res = await fetch(`${BASE}/health`, { signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 export function enroll(nickname: string, groupPassword: string) {

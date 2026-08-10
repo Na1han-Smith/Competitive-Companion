@@ -11,15 +11,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { clamp, appColors, globalStyles } from "@/styles/global";
 import Background from "../../components/Background";
 
-// Daily in-app survey (D1-D9). Placeholder UI - answers are not saved yet.
 const SCALE_QUESTIONS = [
     { id: "D1", text: "I felt motivated to be physically active today." },
     { id: "D2", text: "The companion motivated me to increase my step count today." },
     { id: "D3", text: "I wanted to match or beat the companion today." },
-    {
-        id: "D4",
-        text: "I was interested in checking my progress compared with the companion today.",
-    },
+    {id: "D4", text: "I was interested in checking my progress compared with the companion today.",},
     { id: "D5", text: "Interacting with the companion felt enjoyable today." },
     { id: "D6", text: "Interacting with the companion felt annoying or discouraging today." },
 ];
@@ -50,7 +46,6 @@ export default function ReflectionScreen() {
     const { width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const styles = getStyles(width);
-
     const [scaleAnswers, setScaleAnswers] = useState<Record<string, number>>({});
     const [d7, setD7] = useState<string | null>(null);
     const [d8, setD8] = useState<string[]>([]);

@@ -8,9 +8,7 @@ import {
     type ReactNode,
 } from "react";
 import { AppState } from "react-native";
-import { sync, type DayRow } from "@/api";
-// Relative, not "@/health/steps": keeps Metro's .android/.ios platform resolution
-// on the plain path-resolution route.
+import { getHealth, isUnreachable, sync, type DayRow } from "@/api";
 import { getDailySteps, requestStepPermission } from "../health/steps";
 import { localDate } from "../health/localDate";
 
@@ -24,6 +22,8 @@ type Session = {
     days: DayRow[];
     studyDays: number;
     stepsError: string | null;
+    online: boolean;
+    setOnline: (v: boolean) => void;
     refresh: (appOpen?: boolean) => Promise<void>;
 };
 
@@ -35,6 +35,8 @@ const SessionContext = createContext<Session>({
     days: [],
     studyDays: 10,
     stepsError: null,
+    online: true,
+    setOnline: () => {},
     refresh: async () => {},
 });
 
@@ -50,7 +52,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const [today, setToday] = useState<DayRow | null>(null);
     const [days, setDays] = useState<DayRow[]>([]);
     const [stepsError, setStepsError] = useState<string | null>(null);
-
+    const [online, setOnline] = useState(true);
     const studyDays = enrolment?.studyDays ?? 10;
     const busy = useRef(false);
 
@@ -64,9 +66,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 const read = await getDailySteps(enrolment.studyDays);
                 const now = localDate(new Date());
                 setTodaySteps(read.find((d) => d.date === now)?.steps ?? 0);
-
-                // /sync rejects the whole batch if any date sits outside the study
-                // window, so filter before sending rather than letting it 400.
                 const last = lastStudyDate(enrolment.startDate, enrolment.studyDays);
                 const inWindow = read.filter(
                     (d) => d.date >= enrolment.startDate && d.date <= last && d.date <= now
@@ -75,8 +74,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 const r = await sync(enrolment.participantId, inWindow, appOpen);
                 setToday(r.today);
                 setDays(r.days);
+                setOnline(true);
             } catch (e: any) {
-                setStepsError(e?.message ?? "Could not read steps.");
+                if (isUnreachable(e)) setOnline(false);
+                else setStepsError(e?.message ?? "Could not read steps.");
             } finally {
                 busy.current = false;
             }
@@ -88,12 +89,36 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         void refresh(true);
     }, [refresh]);
 
-    // Steps climb while the app sits in the background, so re-read on return.
     useEffect(() => {
         const sub = AppState.addEventListener("change", (s) => {
             if (s === "active") void refresh(true);
         });
         return () => sub.remove();
+    }, [refresh]);
+
+    useEffect(() => {
+        const wasOffline = { current: false };
+        const inFlight = { current: false };
+        const ping = async () => {
+            if (inFlight.current) return;
+            inFlight.current = true;
+            try {
+                await getHealth();
+                setOnline(true);
+                if (wasOffline.current) {
+                    wasOffline.current = false;
+                    void refresh();
+                }
+            } catch {
+                wasOffline.current = true;
+                setOnline(false);
+            } finally {
+                inFlight.current = false;
+            }
+        };
+        void ping();
+        const t = setInterval(ping, 10000);
+        return () => clearInterval(t);
     }, [refresh]);
 
     return (
@@ -106,6 +131,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 days,
                 studyDays,
                 stepsError,
+                online,
+                setOnline,
                 refresh,
             }}
         >
