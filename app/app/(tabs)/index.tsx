@@ -18,6 +18,9 @@ import { useSession } from "@/hooks/useSession";
 
 const TYPING_PAUSE_MS = 700;
 
+// Shown before the companion has said anything, so they can't react to it yet.
+const OPENING_REPLIES: [string, string] = ["How are we doing?", "Ready for today?"];
+
 function shortTime(iso: string) {
     const d = new Date(iso);
     const h = d.getHours();
@@ -32,6 +35,7 @@ export default function HomeScreen() {
 
     const { participantId, todaySteps, today, stepsError } = useSession();
     const [messages, setMessages] = useState<FeedMessage[]>([]);
+    const [replies, setReplies] = useState<[string, string]>(OPENING_REPLIES);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -61,6 +65,7 @@ export default function HomeScreen() {
             const r = await sendMessage(participantId, text);
             await new Promise((resolve) => setTimeout(resolve, TYPING_PAUSE_MS));
             setMessages((prev) => [...prev, r.companionMessage]);
+            setReplies(r.replies);
         } catch (e: any) {
             setMessages((prev) => prev.filter((m) => m.id !== pending.id));
             setError(e?.message ?? "Could not send that.");
@@ -113,10 +118,7 @@ export default function HomeScreen() {
 
                 <View style={styles.replyContainer}>
                     <ReplyOptionsBox
-                        replies={[
-                            "Not for long. I’m catching up.",
-                            "You got lucky. I’ll beat you today.",
-                        ]}
+                        replies={replies}
                         onSend={(message) => void onSend(message)}
                     />
                 </View>

@@ -70,9 +70,9 @@ export function sync(
 
 // The companion calls an LLM, so this one is slow.
 export function sendMessage(participantId: string, userReply?: string) {
-    return post<{ userMessage: FeedMessage | null; companionMessage: FeedMessage }>(
-        "/companion/message",
-        { participantId, userReply },
-        45000
-    );
+    return post<{
+        userMessage: FeedMessage | null;
+        companionMessage: FeedMessage;
+        replies: [string, string];
+    }>("/companion/message", { participantId, userReply }, 45000);
 }
