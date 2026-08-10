@@ -8,14 +8,24 @@ import {
     type ReactNode,
 } from "react";
 import { AppState } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getHealth, isUnreachable, sync, type DayRow } from "@/api";
 import { getDailySteps, requestStepPermission } from "../health/steps";
 import { localDate } from "../health/localDate";
 
-type Enrolment = { participantId: string; startDate: string; studyDays: number };
+const STORAGE_KEY = "enrolment";
+
+type Enrolment = {
+    participantId: string;
+    nickname: string;
+    group: string;
+    startDate: string;
+    studyDays: number;
+};
 
 type Session = {
     participantId: string | null;
+    enrolment: Enrolment | null;
     setEnrolment: (e: Enrolment | null) => void;
     todaySteps: number;
     today: DayRow | null;
@@ -29,6 +39,7 @@ type Session = {
 
 const SessionContext = createContext<Session>({
     participantId: null,
+    enrolment: null,
     setEnrolment: () => {},
     todaySteps: 0,
     today: null,
@@ -47,7 +58,22 @@ function lastStudyDate(startDate: string, studyDays: number) {
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-    const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
+    const [enrolment, setEnrolmentState] = useState<Enrolment | null>(null);
+
+    const setEnrolment = useCallback((e: Enrolment | null) => {
+        setEnrolmentState(e);
+        if (e) void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(e));
+        else void AsyncStorage.removeItem(STORAGE_KEY);
+    }, []);
+
+    useEffect(() => {
+        AsyncStorage.getItem(STORAGE_KEY)
+            .then((raw) => {
+                if (raw) setEnrolmentState(JSON.parse(raw));
+            })
+            .catch(() => {});
+    }, []);
+
     const [todaySteps, setTodaySteps] = useState(0);
     const [today, setToday] = useState<DayRow | null>(null);
     const [days, setDays] = useState<DayRow[]>([]);
@@ -125,6 +151,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         <SessionContext.Provider
             value={{
                 participantId: enrolment?.participantId ?? null,
+                enrolment,
                 setEnrolment,
                 todaySteps,
                 today,

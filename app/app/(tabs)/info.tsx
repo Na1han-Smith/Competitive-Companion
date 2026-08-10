@@ -22,11 +22,10 @@ const HOW_TO_USE = [
 
 export default function InfoScreen() {
     const insets = useSafeAreaInsets();
-    const { participantId, setEnrolment } = useSession();
+    const { enrolment, setEnrolment } = useSession();
 
     const [nickname, setNickname] = useState("");
     const [password, setPassword] = useState("");
-    const [group, setGroup] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -38,11 +37,12 @@ export default function InfoScreen() {
             const r = await enroll(nickname.trim(), password.trim());
             setEnrolment({
                 participantId: r.participantId,
+                nickname: r.nickname,
+                group: r.group,
                 startDate: r.startDate,
                 studyDays: r.studyDays,
             });
             setNickname(r.nickname);
-            setGroup(r.group);
         } catch (e: any) {
             setError(e?.message ?? "Could not enrol.");
         } finally {
@@ -50,7 +50,8 @@ export default function InfoScreen() {
         }
     }
 
-    const enrolled = participantId !== null && group !== null;
+    const group = enrolment?.group ?? null;
+    const enrolled = enrolment !== null;
     const bullets = group === "GC"
         ? [...HOW_TO_USE.slice(0, 2), "Chat with your companion", HOW_TO_USE[2]]
         : HOW_TO_USE;
@@ -94,7 +95,9 @@ export default function InfoScreen() {
                         <Text style={styles.enrolled}>
                             You are successfully enrolled in Group {group!.slice(1)}
                         </Text>
-                        <Text style={styles.enrolled}>Your nickname is {nickname}</Text>
+                        <Text style={styles.enrolled}>
+                            Your nickname is {enrolment!.nickname}
+                        </Text>
                     </View>
                 )}
 
