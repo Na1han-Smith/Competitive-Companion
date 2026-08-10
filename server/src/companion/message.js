@@ -46,6 +46,13 @@ Respond with JSON only, exactly this shape:
 "replies" are the two things THE USER can tap to say back to you, so write them in the
 user's voice, not yours. Each must be under ten words, react to what you just said, and
 the two must differ in attitude. Never write them as questions you are asking.
+
+Both options must be motivating — the user is meant to leave this exchange more likely
+to walk, whichever one they tap. Vary the flavour (eager, confident, playful,
+determined, curious about the plan), but never offer an option that gives up, opts out
+or excuses inactivity. Nothing like "maybe I'll rest today", "not feeling it",
+"I'll try tomorrow" or "you win". If the user is behind, the options should be about
+closing the gap, not conceding it.
 `.trim();
 
 function personaForGroup(group) {
@@ -72,13 +79,13 @@ const FALLBACKS = {
         ahead: (d) => `I'm ${d} steps ahead — catch me if you can!`,
         behind: (d) => `Nice, you're ahead by ${d}. I'm coming for you.`,
         tied: () => `We're dead even. Time for a walk?`,
-        replies: ['Not for long.', 'Keep dreaming.'],
+        replies: ['Not for long — watch me.', "I'm going for a walk now."],
     },
     C: {
         ahead: (d) => `I'm ${d} steps ahead at the moment — a short walk would close that.`,
         behind: (d) => `You're ahead by ${d} today. That's really good going.`,
         tied: () => `We're neck and neck. Nice work so far today.`,
-        replies: ['Thanks, that helps.', "I'll head out soon."],
+        replies: ['Thanks, that helps.', "I'm heading out for a walk."],
     },
 };
 
