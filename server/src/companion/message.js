@@ -39,8 +39,17 @@ Style rules:
 - Never mention that you are an AI or a language model. Stay in character.
 `.trim();
 
+const OUTPUT_RULES = `
+Respond with JSON only, exactly this shape:
+{"message": "your message", "replies": ["option one", "option two"]}
+
+"replies" are the two things THE USER can tap to say back to you, so write them in the
+user's voice, not yours. Each must be under six words, react to what you just said, and
+the two must differ in attitude. Never write them as questions you are asking.
+`.trim();
+
 function personaForGroup(group) {
-    return group === 'GC' ? PERSONA_C : PERSONA_A;
+    return `${group === 'GC' ? PERSONA_C : PERSONA_A}\n\n${OUTPUT_RULES}`;
 }
 
 function describeSituation({ timeOfDay, userSteps, companionSteps }) {
@@ -63,11 +72,13 @@ const FALLBACKS = {
         ahead: (d) => `I'm ${d} steps ahead — catch me if you can!`,
         behind: (d) => `Nice, you're ahead by ${d}. I'm coming for you.`,
         tied: () => `We're dead even. Time for a walk?`,
+        replies: ['Not for long.', 'Keep dreaming.'],
     },
     C: {
         ahead: (d) => `I'm ${d} steps ahead at the moment — a short walk would close that.`,
         behind: (d) => `You're ahead by ${d} today. That's really good going.`,
         tied: () => `We're neck and neck. Nice work so far today.`,
+        replies: ['Thanks, that helps.', "I'll head out soon."],
     },
 };
 
@@ -77,6 +88,16 @@ function fallbackMessage({ group, userSteps, companionSteps }) {
     if (diff > 0) return set.ahead(diff);
     if (diff < 0) return set.behind(-diff);
     return set.tied();
+}
+
+/** Two non-empty strings or nothing — a single usable reply is not a usable pair. */
+function cleanReplies(v) {
+    if (!Array.isArray(v)) return null;
+    const out = v
+        .map((s) => (typeof s === 'string' ? s.trim() : ''))
+        .filter(Boolean)
+        .slice(0, 2);
+    return out.length === 2 ? out : null;
 }
 
 async function generateCompanionMessage(ctx) {
@@ -90,25 +111,34 @@ async function generateCompanionMessage(ctx) {
         ? `${situation}\nThe user just said: "${ctx.userReply}"\nReply to them.`
         : `${situation}\nSend your next message.`;
     let message = null;
+    let replies = null;
     try {
         const completion = await client.chat.completions.create({
             model: MODEL,
-            max_tokens: 120,
+            max_tokens: 200,
             temperature: 0.8,
+            response_format: { type: 'json_object' },
             messages: [
                 { role: 'system', content: personaForGroup(ctx.group) },
                 ...historyMessages,
                 { role: 'user', content: finalUserContent },
             ],
         });
-        message = completion.choices?.[0]?.message?.content?.trim() || null;
-        if (!message) console.error(`Companion LLM returned nothing [${ctx.group}]`);
+        const raw = completion.choices?.[0]?.message?.content?.trim();
+        const parsed = raw ? JSON.parse(raw) : null;
+        message = typeof parsed?.message === 'string' ? parsed.message.trim() || null : null;
+        replies = cleanReplies(parsed?.replies);
+        if (!message) console.error(`Companion LLM returned no message [${ctx.group}]`);
     } catch (err) {
         console.error(`Companion LLM call failed [${ctx.group}]:`, err.message);
     }
 
-    if (!message) return { message: fallbackMessage(ctx), source: 'fallback' };
-    return { message, source: 'llm' };
+    const set = ctx.group === 'GC' ? FALLBACKS.C : FALLBACKS.A;
+    if (!message) {
+        return { message: fallbackMessage(ctx), replies: set.replies, source: 'fallback' };
+    }
+    // A good message with unusable replies still beats discarding the message.
+    return { message, replies: replies ?? set.replies, source: 'llm' };
 }
 
 module.exports = { generateCompanionMessage };
