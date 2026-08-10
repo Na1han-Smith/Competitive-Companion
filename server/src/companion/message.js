@@ -44,7 +44,7 @@ Respond with JSON only, exactly this shape:
 {"message": "your message", "replies": ["option one", "option two"]}
 
 "replies" are the two things THE USER can tap to say back to you, so write them in the
-user's voice, not yours. Each must be under six words, react to what you just said, and
+user's voice, not yours. Each must be under ten words, react to what you just said, and
 the two must differ in attitude. Never write them as questions you are asking.
 `.trim();
 
