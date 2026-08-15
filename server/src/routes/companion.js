@@ -42,6 +42,10 @@ router.post('/companion/history', requireParticipant, (req, res) => {
 router.post('/companion/message', requireParticipant, asyncRoute(async (req, res) => {
     const p = req.participant;
     const { timeOfDay, userReply } = req.body ?? {};
+    // Replying to the companion is a GC-only feature.
+    if (userReply && p.study_group !== 'GC') {
+        return res.status(403).json({ error: 'replies are not enabled for this group' });
+    }
     const today = sd.todayLocal();
     if (!withinMessageLimit(p.id, today)) {
         return res.status(429).json({ error: 'daily message limit reached' });

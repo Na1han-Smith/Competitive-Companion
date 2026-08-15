@@ -24,8 +24,7 @@ src/
   studyday.js        NZ dates / study window
   data/db.js         all SQL
   companion/         pacing.js (pure maths) · steps.js (apply+store) · message.js (LLM)
-  routes/            middleware.js · health · enroll · sync · companion
-scripts/seed.js      dummy data
+  routes/            middleware.js · health · enroll · sync · companion · reflection
 test/pacing.test.js  pure-logic tests (no database)
 analysis.sql         queries to run against a DB snapshot
 ```
@@ -35,13 +34,13 @@ analysis.sql         queries to run against a DB snapshot
 ```bash
 npm install
 npm start                 # http://127.0.0.1:3000/health
-npm run seed              # fill with dummy participants
 npm test                  # pacing + date tests, needs no database
 ```
 
-Needs a `.env` (copy `.env.example`, fill in values). After any schema change,
-delete `companion.db`, `companion.db-wal`, `companion.db-shm` and re-seed —
-tables are only ever created, never altered.
+Needs a `.env` (copy `.env.example`, fill in values). Tables are only ever
+created, never altered, so after any schema change stop the service and delete
+`companion.db`, `companion.db-wal` and `companion.db-shm` — the next start
+rebuilds them. All data comes from real devices syncing real steps.
 
 ## Deploy
 

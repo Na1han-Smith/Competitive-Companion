@@ -22,7 +22,6 @@ CREATE TABLE IF NOT EXISTS day_log (
   companion_steps  INTEGER NOT NULL DEFAULT 0,
   app_opens        INTEGER NOT NULL DEFAULT 0,
   messages_sent    INTEGER NOT NULL DEFAULT 0,
-  seconds_on_app   INTEGER NOT NULL DEFAULT 0,
   seconds_on_feed  INTEGER NOT NULL DEFAULT 0,
   updated_at       INTEGER NOT NULL,
   PRIMARY KEY (participant_id, date_local)
@@ -95,13 +94,12 @@ const _upsertCompanionSteps = db.prepare(`
 
 const _bumpUsage = db.prepare(`
   INSERT INTO day_log (participant_id, date_local, app_opens, messages_sent,
-                       seconds_on_app, seconds_on_feed, updated_at)
+                       seconds_on_feed, updated_at)
   VALUES (@participantId, @dateLocal, @appOpens, @messagesSent,
-          @secondsOnApp, @secondsOnFeed, @updatedAt)
+          @secondsOnFeed, @updatedAt)
   ON CONFLICT(participant_id, date_local) DO UPDATE SET
     app_opens       = day_log.app_opens       + excluded.app_opens,
     messages_sent   = day_log.messages_sent   + excluded.messages_sent,
-    seconds_on_app  = day_log.seconds_on_app  + excluded.seconds_on_app,
     seconds_on_feed = day_log.seconds_on_feed + excluded.seconds_on_feed,
     updated_at      = excluded.updated_at
 `);
@@ -118,11 +116,11 @@ function recordCompanionSteps(participantId, dateLocal, companionSteps) {
 
 /** Usage counters accumulate rather than overwrite. */
 function recordUsage(participantId, dateLocal, {
-    appOpens = 0, messagesSent = 0, secondsOnApp = 0, secondsOnFeed = 0,
+    appOpens = 0, messagesSent = 0, secondsOnFeed = 0,
 } = {}) {
     _bumpUsage.run({
         participantId, dateLocal,
-        appOpens, messagesSent, secondsOnApp, secondsOnFeed,
+        appOpens, messagesSent, secondsOnFeed,
         updatedAt: Date.now(),
     });
 }

@@ -22,12 +22,11 @@ const applySync = db.transaction((participant, ordered, today, nowMin, usage) =>
  * { participantId,
  * days: [{ date, steps }],
  * appOpen?,
- * secondsOnApp?,
  * secondsOnFeed? }
  */
 router.post('/sync', requireParticipant, (req, res) => {
     const p = req.participant;
-    const { days, appOpen, secondsOnApp, secondsOnFeed } = req.body ?? {};
+    const { days, appOpen, secondsOnFeed } = req.body ?? {};
     if (!Array.isArray(days)) {
         return res.status(400).json({ error: 'days must be an array' });
     }
@@ -48,10 +47,9 @@ router.post('/sync', requireParticipant, (req, res) => {
         }
     }
     const ordered = [...days].sort((a, b) => a.date.localeCompare(b.date));
-    const usage = (appOpen || secondsOnApp || secondsOnFeed)
+    const usage = (appOpen || secondsOnFeed)
         ? {
             appOpens: appOpen ? 1 : 0,
-            secondsOnApp: clampSeconds(secondsOnApp),
             secondsOnFeed: clampSeconds(secondsOnFeed),
         }
         : null;

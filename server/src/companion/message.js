@@ -9,11 +9,29 @@ const client = new OpenAI({
     maxRetries: 1,
 });
 const MODEL = config.openRouter.model;
-const PERSONA_A = `
+
+// GA and GB: neutral feedback, minimal personality, no replies.
+const PERSONA_NEUTRAL = `
+You are "Companion", a virtual walking companion inside a step-counting app.
+The user is in a daily steps competition against you.
+
+Your job: send ONE short message (1 sentence, under ~20 words) that reports the
+current standings.
+
+Style rules:
+- Neutral and factual. No jokes, no trash-talk, no nicknames, no praise, no personality.
+- State the real numbers (their steps, your steps, who is ahead).
+- Match the time of day (morning, midday, evening).
+- No emojis.
+- Never mention that you are an AI or a language model.
+`.trim();
+
+// GC only: playful personality plus tappable replies.
+const PERSONA_PLAYFUL = `
 You are "Companion", a friendly but competitive walking rival inside a step-counting app.
 The user is in a daily steps competition against you.
 
-Your job: send ONE short chat message (1–2 sentences, under ~25 words) that reacts to
+Your job: send ONE short chat message (1-2 sentences, under ~25 words) that reacts to
 the current standings and nudges the user to walk more.
 
 Style rules:
@@ -24,22 +42,12 @@ Style rules:
 - Never mention that you are an AI or a language model. Stay in character.
 `.trim();
 
-const PERSONA_C = `
-You are "Companion", a calm, supportive walking coach inside a step-counting app.
-The user is in a daily steps competition against you.
-
-Your job: send ONE short chat message (1–2 sentences, under ~25 words) that reacts to
-the current standings and encourages the user to keep moving.
-
-Style rules:
-- Encouraging and reassuring, never competitive or boastful. Celebrate their effort.
-- Reference the real numbers when useful (their steps vs yours, who's ahead).
-- Match the time of day (morning = set the tone, midday = check-in, evening = wrap-up).
-- No emojis unless it feels natural, at most one.
-- Never mention that you are an AI or a language model. Stay in character.
+const OUTPUT_PLAIN = `
+Respond with JSON only, exactly this shape:
+{"message": "your message"}
 `.trim();
 
-const OUTPUT_RULES = `
+const OUTPUT_WITH_REPLIES = `
 Respond with JSON only, exactly this shape:
 {"message": "your message", "replies": ["option one", "option two"]}
 
@@ -55,8 +63,12 @@ or excuses inactivity. Nothing like "maybe I'll rest today", "not feeling it",
 closing the gap, not conceding it.
 `.trim();
 
+const isPlayful = (group) => group === 'GC';
+
 function personaForGroup(group) {
-    return `${group === 'GC' ? PERSONA_C : PERSONA_A}\n\n${OUTPUT_RULES}`;
+    return isPlayful(group)
+        ? `${PERSONA_PLAYFUL}\n\n${OUTPUT_WITH_REPLIES}`
+        : `${PERSONA_NEUTRAL}\n\n${OUTPUT_PLAIN}`;
 }
 
 function describeSituation({ timeOfDay, userSteps, companionSteps }) {
@@ -75,22 +87,24 @@ function describeSituation({ timeOfDay, userSteps, companionSteps }) {
 }
 
 const FALLBACKS = {
-    A: {
+    neutral: {
+        ahead: (d) => `I am ${d} steps ahead of you today.`,
+        behind: (d) => `You are ${d} steps ahead of me today.`,
+        tied: () => `We are level on steps today.`,
+        replies: [],
+    },
+    playful: {
         ahead: (d) => `I'm ${d} steps ahead — catch me if you can!`,
         behind: (d) => `Nice, you're ahead by ${d}. I'm coming for you.`,
         tied: () => `We're dead even. Time for a walk?`,
         replies: ['Not for long — watch me.', "I'm going for a walk now."],
     },
-    C: {
-        ahead: (d) => `I'm ${d} steps ahead at the moment — a short walk would close that.`,
-        behind: (d) => `You're ahead by ${d} today. That's really good going.`,
-        tied: () => `We're neck and neck. Nice work so far today.`,
-        replies: ['Thanks, that helps.', "I'm heading out for a walk."],
-    },
 };
 
+const fallbackSet = (group) => (isPlayful(group) ? FALLBACKS.playful : FALLBACKS.neutral);
+
 function fallbackMessage({ group, userSteps, companionSteps }) {
-    const set = group === 'GC' ? FALLBACKS.C : FALLBACKS.A;
+    const set = fallbackSet(group);
     const diff = (companionSteps ?? 0) - (userSteps ?? 0);
     if (diff > 0) return set.ahead(diff);
     if (diff < 0) return set.behind(-diff);
@@ -108,6 +122,7 @@ function cleanReplies(v) {
 }
 
 async function generateCompanionMessage(ctx) {
+    const playful = isPlayful(ctx.group);
     const history = ctx.history ?? [];
     const historyMessages = history.map((m) => ({
         role: m.sender === 'companion' ? 'assistant' : 'user',
@@ -123,7 +138,7 @@ async function generateCompanionMessage(ctx) {
         const completion = await client.chat.completions.create({
             model: MODEL,
             max_tokens: 200,
-            temperature: 0.8,
+            temperature: playful ? 0.8 : 0.4,
             response_format: { type: 'json_object' },
             messages: [
                 { role: 'system', content: personaForGroup(ctx.group) },
@@ -134,18 +149,18 @@ async function generateCompanionMessage(ctx) {
         const raw = completion.choices?.[0]?.message?.content?.trim();
         const parsed = raw ? JSON.parse(raw) : null;
         message = typeof parsed?.message === 'string' ? parsed.message.trim() || null : null;
-        replies = cleanReplies(parsed?.replies);
+        if (playful) replies = cleanReplies(parsed?.replies);
         if (!message) console.error(`Companion LLM returned no message [${ctx.group}]`);
     } catch (err) {
         console.error(`Companion LLM call failed [${ctx.group}]:`, err.message);
     }
 
-    const set = ctx.group === 'GC' ? FALLBACKS.C : FALLBACKS.A;
+    const set = fallbackSet(ctx.group);
     if (!message) {
         return { message: fallbackMessage(ctx), replies: set.replies, source: 'fallback' };
     }
     // A good message with unusable replies still beats discarding the message.
-    return { message, replies: replies ?? set.replies, source: 'llm' };
+    return { message, replies: playful ? (replies ?? set.replies) : [], source: 'llm' };
 }
 
 module.exports = { generateCompanionMessage };

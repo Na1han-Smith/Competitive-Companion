@@ -21,16 +21,15 @@ ORDER BY p.study_group;
 
 -- 2. Secondary outcome: engagement by group ----------------------------------
 
--- study_group  check_ins  messages_sent  minutes_on_app  minutes_on_feed  avg_check_ins_per_day
--- GA           44         0              53              0                2.75
--- GB           47         0              68              0                2.35
--- GC           40         7              55              6                2.11
+-- study_group  check_ins  messages_sent  minutes_on_feed  avg_check_ins_per_day
+-- GA           44         0              21               2.75
+-- GB           47         0              24               2.35
+-- GC           40         7              31               2.11
 
 SELECT
   p.study_group,
   SUM(d.app_opens)                       AS check_ins,
   SUM(d.messages_sent)                   AS messages_sent,
-  ROUND(SUM(d.seconds_on_app)  / 60.0)   AS minutes_on_app,
   ROUND(SUM(d.seconds_on_feed) / 60.0)   AS minutes_on_feed,
   ROUND(AVG(d.app_opens), 2)             AS avg_check_ins_per_day
 FROM participants p
