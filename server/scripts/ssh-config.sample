@@ -1,0 +1,24 @@
+# Append to ~/.ssh/config on your Mac, then: chmod 600 ~/.ssh/config
+#
+#   ssh companion-vm        → shell on the VM (via the COSC jump host)
+#   companion-data          → snapshot + pull the study database (see scripts/snapshot.sh)
+
+Host uc-jump
+    HostName <jump-host>
+    User deploy
+    IPQoS throughput
+    Ciphers aes256-gcm@openssh.com
+
+Host companion-vm
+    HostName <vm-ip>
+    User deploy
+    ProxyJump uc-jump
+    IPQoS throughput
+    Ciphers aes256-gcm@openssh.com
+    ServerAliveInterval 30
+    ServerAliveCountMax 4
+    # Reuse one connection for the snapshot script's ssh + scp + ssh sequence,
+    # so you authenticate once instead of three times.
+    ControlMaster auto
+    ControlPath ~/.ssh/cm-%r@%h:%p
+    ControlPersist 10m

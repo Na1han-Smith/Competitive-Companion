@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "seed": "node scripts/seed.js",
+    "snapshot": "bash scripts/snapshot.sh",
+    "snapshot:query": "bash scripts/snapshot.sh --query",
     "test": "node test/pacing.test.js"
   },
   "dependencies": {
