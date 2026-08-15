@@ -10,6 +10,7 @@
     "build:dev:android": "eas build --profile development --platform android",
     "build:preview:android": "eas build --profile preview --platform android",
     "build:dev:ios": "eas build --profile development --platform ios",
+    "build:sim:ios": "eas build --profile development-simulator --platform ios",
     "build:preview:ios": "eas build --profile preview --platform ios",
     "doctor": "npx expo-doctor",
     "reset-project": "node ./scripts/reset-project.js",

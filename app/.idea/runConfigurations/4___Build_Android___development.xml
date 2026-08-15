@@ -1,9 +1,9 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="3 · Build Android · preview (standalone)" type="js.build_tools.npm">
+  <configuration default="false" name="4 · Build Android · development" type="js.build_tools.npm">
     <package-json value="$PROJECT_DIR$/package.json" />
     <command value="run" />
     <scripts>
-      <script value="build:preview:android" />
+      <script value="build:dev:android" />
     </scripts>
     <node-interpreter value="project" />
     <envs />
