@@ -16,14 +16,14 @@
       "supportsTablet": true,
       "bundleIdentifier": "nz.ac.canterbury.companionapp",
       "infoPlist": {
-        "NSHealthShareUsageDescription": "Companion reads your daily step count so you can compete against your companion."
+        "NSHealthShareUsageDescription": "Companion reads your daily step count so you can compete against your companion.",
+        "NSHealthUpdateUsageDescription": "Companion does not write any data to Health.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "nz.ac.canterbury.companionapp",
       "permissions": [
-        "android.permission.health.READ_STEPS",
-        "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.health.READ_STEPS",
         "android.permission.ACTIVITY_RECOGNITION"
       ],
@@ -69,7 +69,8 @@
           "isClinicalDataEnabled": false,
           "healthSharePermission": "Companion reads your daily step count so you can compete against your companion."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true,
