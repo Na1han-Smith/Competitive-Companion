@@ -104,7 +104,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 const r = await sync(enrolment.participantId, inWindow, appOpen);
                 setToday(r.today);
                 setDays(r.days);
-                setOnline(true);
             } catch (e: any) {
                 if (isUnreachable(e)) setOnline(false);
                 else setStepsError(e?.message ?? "Could not read steps.");
@@ -137,29 +136,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return () => sub.remove();
     }, [refresh]);
 
+    // Owns `online`. No in-flight guard: a hung request must never be able to
+    // stop later checks, which is the whole point of the poll.
     useEffect(() => {
-        const wasOffline = { current: false };
-        const inFlight = { current: false };
-        const ping = async () => {
-            if (inFlight.current) return;
-            inFlight.current = true;
+        let cancelled = false;
+        let wasOffline = false;
+
+        const check = async () => {
+            let ok = true;
             try {
                 await getHealth();
-                setOnline(true);
-                if (wasOffline.current) {
-                    wasOffline.current = false;
-                    void refresh();
-                }
             } catch {
-                wasOffline.current = true;
-                setOnline(false);
-            } finally {
-                inFlight.current = false;
+                ok = false;
             }
+            if (cancelled) return;
+            setOnline(ok);
+            if (ok && wasOffline) void refresh();
+            wasOffline = !ok;
         };
-        void ping();
-        const t = setInterval(ping, 10000);
-        return () => clearInterval(t);
+
+        void check();
+        const t = setInterval(check, 10000);
+        const sub = AppState.addEventListener("change", (s) => {
+            if (s === "active") void check();
+        });
+        return () => {
+            cancelled = true;
+            clearInterval(t);
+            sub.remove();
+        };
     }, [refresh]);
 
     return (

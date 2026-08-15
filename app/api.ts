@@ -38,9 +38,9 @@ async function post<T>(path: string, body: object, timeoutMs = 15000): Promise<T
     return data as T;
 }
 
-// Needs its own timeout: a dead network often hangs rather than failing, and a ping
-// that never settles leaves the app believing whatever it last thought.
 export async function getHealth(timeoutMs = 5000) {
+    if (!isApiConfigured) throw new Error("EXPO_PUBLIC_API_URL is not set");
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {

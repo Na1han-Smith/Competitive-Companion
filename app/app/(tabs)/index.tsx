@@ -83,7 +83,6 @@ export default function HomeScreen() {
                 setMessages((prev) => [...prev, r.companionMessage]);
                 if (r.replies?.length === 2) setReplies(r.replies as [string, string]);
             }
-            setOnline(true);
         } catch (e: any) {
             if (isUnreachable(e)) setOnline(false);
         } finally {
