@@ -10,8 +10,8 @@ import {
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getHealth, isUnreachable, sync, type DayRow } from "@/api";
-import { getDailySteps, requestStepPermission } from "../health/steps";
-import { localDate } from "../health/localDate";
+import { getDailySteps, requestStepPermission } from "@/health/steps";
+import { localDate } from "@/health/localDate";
 
 const STORAGE_KEY = "enrolment";
 
@@ -25,6 +25,7 @@ type Enrolment = {
 
 type Session = {
     participantId: string | null;
+    group: string | null;
     enrolment: Enrolment | null;
     setEnrolment: (e: Enrolment | null) => void;
     todaySteps: number;
@@ -35,10 +36,12 @@ type Session = {
     online: boolean;
     setOnline: (v: boolean) => void;
     refresh: (appOpen?: boolean) => Promise<void>;
+    reportFeedSeconds: (seconds: number) => Promise<void>;
 };
 
 const SessionContext = createContext<Session>({
     participantId: null,
+    group: null,
     enrolment: null,
     setEnrolment: () => {},
     todaySteps: 0,
@@ -49,6 +52,7 @@ const SessionContext = createContext<Session>({
     online: true,
     setOnline: () => {},
     refresh: async () => {},
+    reportFeedSeconds: async () => {},
 });
 
 function lastStudyDate(startDate: string, studyDays: number) {
@@ -111,6 +115,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         [enrolment]
     );
 
+    // Feed time is its own tiny sync so it can be flushed on screen blur.
+    const reportFeedSeconds = useCallback(
+        async (seconds: number) => {
+            if (!enrolment || seconds <= 0) return;
+            try {
+                await sync(enrolment.participantId, [], false, seconds);
+            } catch {}
+        },
+        [enrolment]
+    );
+
     useEffect(() => {
         void refresh(true);
     }, [refresh]);
@@ -151,6 +166,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         <SessionContext.Provider
             value={{
                 participantId: enrolment?.participantId ?? null,
+                group: enrolment?.group ?? null,
                 enrolment,
                 setEnrolment,
                 todaySteps,
@@ -161,6 +177,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 online,
                 setOnline,
                 refresh,
+                reportFeedSeconds,
             }}
         >
             {children}

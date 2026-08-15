@@ -1,23 +1,27 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-    View,
-    Text,
-    ScrollView,
+    ActivityIndicator,
     Pressable,
+    ScrollView,
     StyleSheet,
+    Text,
+    TextInput,
     useWindowDimensions,
+    View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { clamp, appColors, globalStyles } from "@/styles/global";
 import Background from "../../components/Background";
+import { reflectionStatus, saveReflection } from "@/api";
+import { useSession } from "@/hooks/useSession";
 
 const SCALE_QUESTIONS = [
-    { id: "D1", text: "I felt motivated to be physically active today." },
-    { id: "D2", text: "The companion motivated me to increase my step count today." },
-    { id: "D3", text: "I wanted to match or beat the companion today." },
-    {id: "D4", text: "I was interested in checking my progress compared with the companion today.",},
-    { id: "D5", text: "Interacting with the companion felt enjoyable today." },
-    { id: "D6", text: "Interacting with the companion felt annoying or discouraging today." },
+    { id: "d1", label: "D1", text: "I felt motivated to be physically active today." },
+    { id: "d2", label: "D2", text: "The companion motivated me to increase my step count today." },
+    { id: "d3", label: "D3", text: "I wanted to match or beat the companion today." },
+    { id: "d4", label: "D4", text: "I was interested in checking my progress compared with the companion today." },
+    { id: "d5", label: "D5", text: "Interacting with the companion felt enjoyable today." },
+    { id: "d6", label: "D6", text: "Interacting with the companion felt annoying or discouraging today." },
 ];
 
 const D7_OPTIONS = [
@@ -46,14 +50,75 @@ export default function ReflectionScreen() {
     const { width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const styles = getStyles(width);
+    const { participantId } = useSession();
+
     const [scaleAnswers, setScaleAnswers] = useState<Record<string, number>>({});
     const [d7, setD7] = useState<string | null>(null);
     const [d8, setD8] = useState<string[]>([]);
+    const [d9, setD9] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [submitted, setSubmitted] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const toggleD8 = (option: string) =>
         setD8((prev) =>
             prev.includes(option) ? prev.filter((o) => o !== option) : [...prev, option]
         );
+
+    // Today's saved answers come back from the server, so a restart never loses them.
+    useEffect(() => {
+        if (!participantId) return;
+        reflectionStatus(participantId)
+            .then((r) => {
+                const x = r.reflection;
+                if (!x) return;
+                setScaleAnswers({
+                    d1: x.d1, d2: x.d2, d3: x.d3, d4: x.d4, d5: x.d5, d6: x.d6,
+                });
+                setD7(x.d7 ?? null);
+                setD8(typeof x.d8 === "string" ? JSON.parse(x.d8 || "[]") : (x.d8 ?? []));
+                setD9(x.d9 ?? "");
+                setSubmitted(true);
+            })
+            .catch(() => {});
+    }, [participantId]);
+
+    async function onSubmit() {
+        if (saving) return;
+        if (!participantId) {
+            setError("Enrol on the info tab first.");
+            return;
+        }
+        const missing = SCALE_QUESTIONS.find((q) => !scaleAnswers[q.id]);
+        if (missing) {
+            setError(`Please answer ${missing.label}.`);
+            return;
+        }
+        if (!d7) {
+            setError("Please answer D7.");
+            return;
+        }
+        setSaving(true);
+        setError(null);
+        try {
+            await saveReflection(participantId, {
+                d1: scaleAnswers.d1,
+                d2: scaleAnswers.d2,
+                d3: scaleAnswers.d3,
+                d4: scaleAnswers.d4,
+                d5: scaleAnswers.d5,
+                d6: scaleAnswers.d6,
+                d7,
+                d8,
+                d9: d9.trim() || null,
+            });
+            setSubmitted(true);
+        } catch (e: any) {
+            setError(e?.message ?? "Could not save your reflection.");
+        } finally {
+            setSaving(false);
+        }
+    }
 
     return (
         <Background>
@@ -73,7 +138,7 @@ export default function ReflectionScreen() {
                 {SCALE_QUESTIONS.map((q) => (
                     <View key={q.id} style={styles.questionCard}>
                         <Text style={styles.questionText}>
-                            {q.id}. {q.text}
+                            {q.label}. {q.text}
                         </Text>
 
                         <View style={styles.scaleRow}>
@@ -155,10 +220,34 @@ export default function ReflectionScreen() {
                         D9. Optional: Briefly explain how these factors affected your step count
                         today.
                     </Text>
-                    <View style={styles.textPlaceholder}>
-                        <Text style={styles.textPlaceholderText}>Type your answer here…</Text>
-                    </View>
+                    <TextInput
+                        style={styles.textInput}
+                        value={d9}
+                        onChangeText={setD9}
+                        placeholder="Type your answer here…"
+                        placeholderTextColor="#9c8a70"
+                        multiline
+                        maxLength={1000}
+                    />
                 </View>
+
+                {error ? <Text style={styles.error}>{error}</Text> : null}
+
+                <Pressable style={styles.submit} onPress={() => void onSubmit()} disabled={saving}>
+                    {saving ? (
+                        <ActivityIndicator color="#ffffff" />
+                    ) : (
+                        <Text style={styles.submitText}>
+                            {submitted ? "Update today's reflection" : "Submit"}
+                        </Text>
+                    )}
+                </Pressable>
+
+                {submitted ? (
+                    <Text style={styles.saved}>
+                        Saved. You can change your answers until the end of the day.
+                    </Text>
+                ) : null}
             </ScrollView>
         </Background>
     );
@@ -254,18 +343,43 @@ const getStyles = (screenWidth: number) => {
             color: "#ffffff",
         },
 
-        textPlaceholder: {
+        textInput: {
             minHeight: 70,
             borderRadius: 12,
             borderWidth: 2,
             borderColor: "#d7c4a5",
             backgroundColor: "#faf3e6",
             padding: 12,
+            fontSize: clamp(screenWidth * 0.034, 12, 15),
+            color: "#111111",
+            textAlignVertical: "top",
         },
 
-        textPlaceholderText: {
-            fontSize: clamp(screenWidth * 0.034, 12, 15),
-            color: "#9c8a70",
+        submit: {
+            backgroundColor: appColors.playerPrimary,
+            borderRadius: 12,
+            paddingVertical: 14,
+            alignItems: "center",
+        },
+
+        submitText: {
+            color: "#ffffff",
+            fontSize: 16,
+            fontWeight: "700",
+        },
+
+        error: {
+            color: "#ffffff",
+            backgroundColor: "rgba(0,0,0,0.45)",
+            borderRadius: 8,
+            padding: 8,
+            fontSize: 13,
+        },
+
+        saved: {
+            textAlign: "center",
+            color: "#5c3a16",
+            fontSize: 13,
         },
     });
 };

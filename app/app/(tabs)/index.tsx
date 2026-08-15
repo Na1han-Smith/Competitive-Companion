@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+    AppState,
     ScrollView,
     StyleSheet,
     Text,
     useWindowDimensions,
     View,
 } from "react-native";
+import { useFocusEffect } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getHomeLayoutStyles } from "@/styles/global";
 import Background from "../../components/Background";
@@ -13,11 +16,13 @@ import CompanionHeroCard from "../../components/CompanionHeroCard";
 import MessageBubbleCompanion from "@/components/MessageBubbleCompanion";
 import MessageBubbleUser from "@/components/MessageBubbleUser";
 import ReplyOptionsBox from "@/components/ReplyOptionsBox";
-import { isUnreachable, sendMessage, type FeedMessage } from "@/api";
+import { isUnreachable, messageHistory, sendMessage, type FeedMessage } from "@/api";
 import { useSession } from "@/hooks/useSession";
+import { localDate } from "@/health/localDate";
 
 const TYPING_PAUSE_MS = 700;
 const OPENING_REPLIES: [string, string] = ["How are we doing?", "Ready for today?"];
+const SLOT_KEY = "companionSlot";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 function shortDate(iso: string) {
@@ -36,12 +41,21 @@ function shortTime(iso: string) {
     return `${h % 12 === 0 ? 12 : h % 12}:${m}${h < 12 ? "am" : "pm"}`;
 }
 
+function timeOfDay(d = new Date()) {
+    const h = d.getHours();
+    if (h < 12) return "morning";
+    if (h < 17) return "midday";
+    return "evening";
+}
+
 export default function HomeScreen() {
     const { width, height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const { styles } = getHomeLayoutStyles(width, height, insets.top, insets.bottom);
 
-    const { participantId, todaySteps, today, stepsError, online, setOnline } = useSession();
+    const { participantId, group, todaySteps, today, stepsError, online, setOnline, reportFeedSeconds } =
+        useSession();
+    const canReply = group === "GC";
     const [messages, setMessages] = useState<FeedMessage[]>([]);
     const [replies, setReplies] = useState<[string, string]>(OPENING_REPLIES);
     const [sending, setSending] = useState(false);
@@ -52,6 +66,62 @@ export default function HomeScreen() {
         const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
         return () => clearTimeout(t);
     }, [messages.length, sending]);
+
+    // Reload the stored feed, then add one companion message per time slot per day.
+    const loading = useRef(false);
+    const refreshFeed = useCallback(async () => {
+        if (!participantId || loading.current) return;
+        loading.current = true;
+        try {
+            const h = await messageHistory(participantId);
+            setMessages(h.messages);
+
+            const slot = `${localDate(new Date())}:${timeOfDay()}`;
+            if ((await AsyncStorage.getItem(SLOT_KEY)) !== slot) {
+                const r = await sendMessage(participantId, { timeOfDay: timeOfDay() });
+                await AsyncStorage.setItem(SLOT_KEY, slot);
+                setMessages((prev) => [...prev, r.companionMessage]);
+                if (r.replies?.length === 2) setReplies(r.replies as [string, string]);
+            }
+            setOnline(true);
+        } catch (e: any) {
+            if (isUnreachable(e)) setOnline(false);
+        } finally {
+            loading.current = false;
+        }
+    }, [participantId, setOnline]);
+
+    useEffect(() => {
+        void refreshFeed();
+    }, [refreshFeed]);
+
+    useEffect(() => {
+        const sub = AppState.addEventListener("change", (s) => {
+            if (s === "active") void refreshFeed();
+        });
+        return () => sub.remove();
+    }, [refreshFeed]);
+
+    // Time on this screen is the declared "companion feed" measure.
+    useFocusEffect(
+        useCallback(() => {
+            let start = Date.now();
+            const flush = () => {
+                if (!start) return;
+                const seconds = Math.round((Date.now() - start) / 1000);
+                start = 0;
+                void reportFeedSeconds(seconds);
+            };
+            const sub = AppState.addEventListener("change", (s) => {
+                if (s === "active") start = Date.now();
+                else flush();
+            });
+            return () => {
+                flush();
+                sub.remove();
+            };
+        }, [reportFeedSeconds])
+    );
 
     async function onSend(text: string) {
         if (sending) return;
@@ -69,10 +139,10 @@ export default function HomeScreen() {
         setSending(true);
         setError(null);
         try {
-            const r = await sendMessage(participantId, text);
+            const r = await sendMessage(participantId, { userReply: text, timeOfDay: timeOfDay() });
             await new Promise((resolve) => setTimeout(resolve, TYPING_PAUSE_MS));
             setMessages((prev) => [...prev, r.companionMessage]);
-            setReplies(r.replies);
+            if (r.replies?.length === 2) setReplies(r.replies as [string, string]);
         } catch (e: any) {
             setMessages((prev) => prev.filter((m) => m.id !== pending.id));
             if (isUnreachable(e)) {
@@ -131,12 +201,14 @@ export default function HomeScreen() {
                     {stepsError ? <Text style={local.error}>{stepsError}</Text> : null}
                 </ScrollView>
 
-                <View style={styles.replyContainer}>
-                    <ReplyOptionsBox
-                        replies={replies}
-                        onSend={(message) => void onSend(message)}
-                    />
-                </View>
+                {canReply ? (
+                    <View style={styles.replyContainer}>
+                        <ReplyOptionsBox
+                            replies={replies}
+                            onSend={(message) => void onSend(message)}
+                        />
+                    </View>
+                ) : null}
             </View>
         </Background>
     );

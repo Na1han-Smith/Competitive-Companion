@@ -52,15 +52,17 @@ export async function getHealth(timeoutMs = 5000) {
     }
 }
 
+export type EnrolResponse = {
+    participantId: string;
+    nickname: string;
+    group: string;
+    startDate: string;
+    studyDays: number;
+    resumed: boolean;
+};
+
 export function enroll(nickname: string, groupPassword: string) {
-    return post<{
-        participantId: string;
-        nickname: string;
-        group: string;
-        startDate: string;
-        studyDays: number;
-        resumed: boolean;
-    }>("/enroll", { nickname, groupPassword });
+    return post<EnrolResponse>("/enroll", { nickname, groupPassword });
 }
 
 export type DayRow = {
@@ -70,23 +72,77 @@ export type DayRow = {
     day_number: number;
 };
 
+export type SyncResponse = { today: DayRow | null; days: DayRow[] };
+
 export function sync(
     participantId: string,
     days: { date: string; steps: number }[],
-    appOpen = false
+    appOpen = false,
+    secondsOnFeed = 0
 ) {
-    return post<{ today: DayRow | null; days: DayRow[] }>("/sync", {
+    return post<SyncResponse>("/sync", {
         participantId,
         days,
         appOpen,
+        secondsOnFeed,
     });
 }
 
+export type HistoryResponse = { messages: FeedMessage[] };
+
+export function messageHistory(participantId: string, limit = 50) {
+    return post<HistoryResponse>("/companion/history", { participantId, limit });
+}
+
+export type CompanionMessageResponse = {
+    userMessage: FeedMessage | null;
+    companionMessage: FeedMessage;
+    replies: string[];
+};
+
 // The companion calls an LLM, so this one is slow.
-export function sendMessage(participantId: string, userReply?: string) {
-    return post<{
-        userMessage: FeedMessage | null;
-        companionMessage: FeedMessage;
-        replies: [string, string];
-    }>("/companion/message", { participantId, userReply }, 45000);
+export function sendMessage(
+    participantId: string,
+    opts: { userReply?: string; timeOfDay?: string } = {}
+) {
+    return post<CompanionMessageResponse>(
+        "/companion/message",
+        { participantId, ...opts },
+        45000
+    );
+}
+
+export type ReflectionAnswers = {
+    d1: number;
+    d2: number;
+    d3: number;
+    d4: number;
+    d5: number;
+    d6: number;
+    d7: string | null;
+    d8: string[];
+    d9: string | null;
+};
+
+export type ReflectionRow = ReflectionAnswers & {
+    date_local: string;
+    d8: any;
+    submitted_at: number;
+};
+
+export type SaveReflectionResponse = { reflection: ReflectionRow };
+
+export type ReflectionStatusResponse = {
+    date: string;
+    submitted: boolean;
+    reflection: ReflectionRow | null;
+};
+
+// The date is left to the server so it always matches the study's NZ calendar.
+export function saveReflection(participantId: string, answers: ReflectionAnswers) {
+    return post<SaveReflectionResponse>("/reflection", { participantId, ...answers });
+}
+
+export function reflectionStatus(participantId: string) {
+    return post<ReflectionStatusResponse>("/reflection/status", { participantId });
 }
