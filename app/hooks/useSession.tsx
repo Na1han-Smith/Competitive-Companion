@@ -114,7 +114,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         [enrolment]
     );
 
-    // Feed time is its own tiny sync so it can be flushed on screen blur.
     const reportFeedSeconds = useCallback(
         async (seconds: number) => {
             if (!enrolment || seconds <= 0) return;
@@ -136,20 +135,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return () => sub.remove();
     }, [refresh]);
 
-    // Owns `online`. No in-flight guard: a hung request must never be able to
-    // stop later checks, which is the whole point of the poll.
     useEffect(() => {
         let cancelled = false;
         let wasOffline = false;
+        let latest = 0;
 
         const check = async () => {
+            const id = ++latest;
             let ok = true;
             try {
                 await getHealth();
             } catch {
                 ok = false;
             }
-            if (cancelled) return;
+            if (cancelled || id !== latest) return;
             setOnline(ok);
             if (ok && wasOffline) void refresh();
             wasOffline = !ok;

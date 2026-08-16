@@ -44,7 +44,11 @@ export async function getHealth(timeoutMs = 5000) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-        const res = await fetch(`${BASE}/health`, { signal: controller.signal });
+        const res = await fetch(`${BASE}/health?t=${Date.now()}`, {
+            signal: controller.signal,
+            cache: "no-store",
+            headers: { "Cache-Control": "no-cache" },
+        });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return await res.json();
     } finally {
@@ -100,7 +104,6 @@ export type CompanionMessageResponse = {
     replies: string[];
 };
 
-// The companion calls an LLM, so this one is slow.
 export function sendMessage(
     participantId: string,
     opts: { userReply?: string; timeOfDay?: string } = {}
@@ -138,7 +141,6 @@ export type ReflectionStatusResponse = {
     reflection: ReflectionRow | null;
 };
 
-// The date is left to the server so it always matches the study's NZ calendar.
 export function saveReflection(participantId: string, answers: ReflectionAnswers) {
     return post<SaveReflectionResponse>("/reflection", { participantId, ...answers });
 }
