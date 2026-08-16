@@ -139,6 +139,19 @@ function getDayLog(participantId) {
     return _getDayLog.all(participantId);
 }
 
+const _getWins = db.prepare(`
+  SELECT
+    SUM(CASE WHEN user_steps > companion_steps THEN 1 ELSE 0 END) AS player,
+    SUM(CASE WHEN companion_steps > user_steps THEN 1 ELSE 0 END) AS companion
+  FROM day_log
+  WHERE participant_id = ? AND date_local < ? AND user_steps > 0
+`);
+
+function getWins(participantId, beforeDate) {
+    const row = _getWins.get(participantId, beforeDate);
+    return { player: row?.player ?? 0, companion: row?.companion ?? 0 };
+}
+
 // --- messages --------------------------------------------------------------
 const _insertMessage = db.prepare(
     'INSERT INTO messages (participant_id, role, content, created_at) VALUES (?, ?, ?, ?)'
@@ -203,7 +216,7 @@ module.exports = {
     transaction,
     createParticipant, getParticipant, getParticipantByNickname,
     recordUserSteps, recordCompanionSteps, recordUsage,
-    getDay, getDayLog,
+    getDay, getDayLog, getWins,
     addMessage, recentMessages, messageHistory,
     saveReflection, getReflection,
 };

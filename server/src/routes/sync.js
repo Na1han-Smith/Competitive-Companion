@@ -60,6 +60,7 @@ router.post('/sync', requireParticipant, (req, res) => {
         studyDays: sd.STUDY_DAYS,
         today: withDayNumber(db.getDay(p.id, today)),
         days: db.getDayLog(p.id).map(withDayNumber),
+        wins: db.getWins(p.id, today),
     });
 });
 
