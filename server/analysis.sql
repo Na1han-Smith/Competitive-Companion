@@ -28,10 +28,10 @@ ORDER BY p.study_group;
 
 SELECT
   p.study_group,
-  SUM(d.app_opens)                       AS check_ins,
+  SUM(d.score_checkins)                  AS check_ins,
   SUM(d.messages_sent)                   AS messages_sent,
   ROUND(SUM(d.seconds_on_feed) / 60.0)   AS minutes_on_feed,
-  ROUND(AVG(d.app_opens), 2)             AS avg_check_ins_per_day
+  ROUND(AVG(d.score_checkins), 2)        AS avg_check_ins_per_day
 FROM participants p
 LEFT JOIN day_log d ON d.participant_id = p.id
 GROUP BY p.study_group
@@ -53,7 +53,7 @@ SELECT
   COUNT(d.date_local)       AS days_logged,
   ROUND(AVG(d.user_steps))  AS avg_user_steps,
   MAX(d.user_steps)         AS best_day,
-  SUM(d.app_opens)          AS check_ins,
+  SUM(d.score_checkins)     AS check_ins,
   SUM(d.messages_sent)      AS messages_sent
 FROM participants p
 LEFT JOIN day_log d ON d.participant_id = p.id AND d.user_steps > 0

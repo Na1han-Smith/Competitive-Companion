@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS day_log (
   date_local       TEXT    NOT NULL,
   user_steps       INTEGER NOT NULL DEFAULT 0,
   companion_steps  INTEGER NOT NULL DEFAULT 0,
-  app_opens        INTEGER NOT NULL DEFAULT 0,
+  score_checkins   INTEGER NOT NULL DEFAULT 0,
   messages_sent    INTEGER NOT NULL DEFAULT 0,
   seconds_on_feed  INTEGER NOT NULL DEFAULT 0,
   updated_at       INTEGER NOT NULL,
@@ -53,6 +53,22 @@ CREATE TABLE IF NOT EXISTS reflections (
   PRIMARY KEY (participant_id, date_local)
 );
 `);
+
+{
+    const cols = db.prepare('PRAGMA table_info(day_log)').all().map((c) => c.name);
+    if (!cols.includes('score_checkins')) {
+        db.exec('ALTER TABLE day_log ADD COLUMN score_checkins INTEGER NOT NULL DEFAULT 0');
+    }
+    if (cols.includes('app_opens')) {
+        try {
+            db.exec('ALTER TABLE day_log DROP COLUMN app_opens');
+        } catch (err) {
+            // SQLite < 3.35 cannot drop a column; blank it so it cannot be mistaken for data.
+            db.exec('UPDATE day_log SET app_opens = 0 WHERE app_opens <> 0');
+            console.warn('Could not drop day_log.app_opens, zeroed it instead:', err.message);
+        }
+    }
+}
 
 function transaction(fn) {
     return db.transaction(fn);
@@ -93,12 +109,12 @@ const _upsertCompanionSteps = db.prepare(`
 `);
 
 const _bumpUsage = db.prepare(`
-  INSERT INTO day_log (participant_id, date_local, app_opens, messages_sent,
+  INSERT INTO day_log (participant_id, date_local, score_checkins, messages_sent,
                        seconds_on_feed, updated_at)
-  VALUES (@participantId, @dateLocal, @appOpens, @messagesSent,
+  VALUES (@participantId, @dateLocal, @scoreCheckins, @messagesSent,
           @secondsOnFeed, @updatedAt)
   ON CONFLICT(participant_id, date_local) DO UPDATE SET
-    app_opens       = day_log.app_opens       + excluded.app_opens,
+    score_checkins  = day_log.score_checkins  + excluded.score_checkins,
     messages_sent   = day_log.messages_sent   + excluded.messages_sent,
     seconds_on_feed = day_log.seconds_on_feed + excluded.seconds_on_feed,
     updated_at      = excluded.updated_at
@@ -116,11 +132,11 @@ function recordCompanionSteps(participantId, dateLocal, companionSteps) {
 
 /** Usage counters accumulate rather than overwrite. */
 function recordUsage(participantId, dateLocal, {
-    appOpens = 0, messagesSent = 0, secondsOnFeed = 0,
+    scoreCheckins = 0, messagesSent = 0, secondsOnFeed = 0,
 } = {}) {
     _bumpUsage.run({
         participantId, dateLocal,
-        appOpens, messagesSent, secondsOnFeed,
+        scoreCheckins, messagesSent, secondsOnFeed,
         updatedAt: Date.now(),
     });
 }
