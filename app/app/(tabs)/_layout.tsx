@@ -1,10 +1,9 @@
 import { Tabs } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Entypo from "@expo/vector-icons/Entypo";
-import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { SessionProvider } from "@/hooks/useSession";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-function TabsLayoutContent() {
+export default function TabLayout() {
     const insets = useSafeAreaInsets();
     return (
         <Tabs
@@ -12,6 +11,7 @@ function TabsLayoutContent() {
             screenOptions={{
                 headerShown: false,
                 tabBarShowLabel: false,
+                sceneStyle: { backgroundColor: "transparent" },
                 tabBarStyle: {
                     backgroundColor: "#0a4747",
                     borderTopWidth: 0,
@@ -67,15 +67,5 @@ function TabsLayoutContent() {
                 }}
             />
         </Tabs>
-    );
-}
-
-export default function TabLayout() {
-    return (
-        <SafeAreaProvider>
-            <SessionProvider>
-                <TabsLayoutContent />
-            </SessionProvider>
-        </SafeAreaProvider>
     );
 }

@@ -11,7 +11,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { clamp, appColors } from "@/styles/global";
-import Background from "../../components/Background";
 import { reflectionStatus, saveReflection } from "@/api";
 import { useSession } from "@/hooks/useSession";
 
@@ -22,6 +21,12 @@ const SCALE_QUESTIONS = [
     { id: "d4", label: "D4", text: "I was interested in checking my progress compared with the companion today." },
     { id: "d5", label: "D5", text: "Interacting with the companion felt enjoyable today." },
     { id: "d6", label: "D6", text: "Interacting with the companion felt annoying or discouraging today." },
+];
+
+const SCALE_LEGEND: [string, string][] = [
+    ["1", "Strongly disagree"],
+    ["4", "Neither agree nor disagree"],
+    ["7", "Strongly agree"],
 ];
 
 const D7_OPTIONS = [
@@ -121,7 +126,6 @@ export default function ReflectionScreen() {
     }
 
     return (
-        <Background>
             <ScrollView
                 style={styles.screen}
                 contentContainerStyle={[
@@ -135,13 +139,11 @@ export default function ReflectionScreen() {
                     <Text style={styles.tagline}>So… how did today treat you?</Text>
 
                     <View style={styles.legend}>
-                        <Text style={styles.legendText}>
-                            <Text style={styles.legendNumber}>1</Text> = Strongly disagree
-                            {"   ·   "}
-                            <Text style={styles.legendNumber}>4</Text> = Neither agree nor disagree
-                            {"   ·   "}
-                            <Text style={styles.legendNumber}>7</Text> = Strongly agree
-                        </Text>
+                        {SCALE_LEGEND.map(([value, meaning]) => (
+                            <Text key={value} style={styles.legendText}>
+                                <Text style={styles.legendNumber}>{value}</Text> = {meaning}
+                            </Text>
+                        ))}
                     </View>
                 </View>
 
@@ -255,13 +257,13 @@ export default function ReflectionScreen() {
 
                 {submitted ? (
                     <View style={styles.savedBanner}>
+                        <Text style={styles.savedTitle}>Saved ✓</Text>
                         <Text style={styles.savedText}>
-                            Saved ✓  You can change your answers until the end of the day.
+                            You can change your answers until the end of the day.
                         </Text>
                     </View>
                 ) : null}
             </ScrollView>
-        </Background>
     );
 }
 
@@ -312,15 +314,15 @@ const getStyles = (screenWidth: number) => {
             borderColor: "#e2d2b6",
             borderRadius: 10,
             paddingVertical: 8,
-            paddingHorizontal: 10,
+            paddingHorizontal: 12,
+            gap: 2,
         },
 
         legendText: {
             fontSize: clamp(screenWidth * 0.033, 12, 14),
             color: "#3d2a12",
-            textAlign: "center",
             fontWeight: "500",
-            lineHeight: clamp(screenWidth * 0.046, 17, 20),
+            lineHeight: clamp(screenWidth * 0.048, 18, 21),
         },
 
         legendNumber: {
@@ -439,6 +441,14 @@ const getStyles = (screenWidth: number) => {
             borderRadius: 12,
             paddingVertical: 10,
             paddingHorizontal: 12,
+            gap: 2,
+        },
+
+        savedTitle: {
+            textAlign: "center",
+            color: appColors.playerPrimary,
+            fontSize: clamp(screenWidth * 0.042, 15, 18),
+            fontWeight: "800",
         },
 
         savedText: {

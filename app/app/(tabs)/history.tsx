@@ -4,7 +4,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Polyline, Text as SvgText } from "react-native-svg";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { appColors, getHomeLayoutStyles } from "@/styles/global";
-import Background from "../../components/Background";
 import { useSession } from "@/hooks/useSession";
 import type { DayRow } from "@/api";
 
@@ -37,7 +36,6 @@ export default function HistoryScreen() {
     };
 
     return (
-        <Background>
             <View style={styles.screen}>
                 <View style={chartStyles.card}>
                     <View style={[chartStyles.content, online ? null : chartStyles.dimmed]}>
@@ -73,7 +71,6 @@ export default function HistoryScreen() {
                     )}
                 </View>
             </View>
-        </Background>
     );
 }
 

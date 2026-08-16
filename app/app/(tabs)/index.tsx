@@ -11,7 +11,6 @@ import { useFocusEffect } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getHomeLayoutStyles } from "@/styles/global";
-import Background from "../../components/Background";
 import CompanionHeroCard from "../../components/CompanionHeroCard";
 import MessageBubbleCompanion from "@/components/MessageBubbleCompanion";
 import MessageBubbleUser from "@/components/MessageBubbleUser";
@@ -156,7 +155,6 @@ export default function HomeScreen() {
     }
 
     return (
-        <Background>
             <View style={styles.screen}>
                 <View style={styles.playersContainer}>
                     <CompanionHeroCard
@@ -211,7 +209,6 @@ export default function HomeScreen() {
                     </View>
                 ) : null}
             </View>
-        </Background>
     );
 }
 

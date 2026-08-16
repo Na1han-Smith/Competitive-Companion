@@ -10,7 +10,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { appColors } from "@/styles/global";
-import Background from "../../components/Background";
 import { enroll } from "@/api";
 import { useSession } from "@/hooks/useSession";
 
@@ -57,7 +56,6 @@ export default function InfoScreen() {
         : HOW_TO_USE;
 
     return (
-        <Background>
             <ScrollView
                 contentContainerStyle={[
                     styles.content,
@@ -111,7 +109,6 @@ export default function InfoScreen() {
                     ))}
                 </View>
             </ScrollView>
-        </Background>
     );
 }
 
