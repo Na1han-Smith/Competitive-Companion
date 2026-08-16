@@ -5,6 +5,8 @@
 const assert = require('assert');
 const {
     DEFAULT_CONFIG,
+    RESULT_LOCK_MIN,
+    applyLock,
     gaDailyTarget,
     gaCompanionSteps,
     usualBaseline,
@@ -93,6 +95,26 @@ console.log('\nstudyday — dates and study days');
     ok('daysBetween counts forward', sd.daysBetween('2026-07-27', '2026-07-30') === 3);
     ok('todayLocal looks like a date', /^\d{4}-\d{2}-\d{2}$/.test(sd.todayLocal()));
     ok('minutesNowLocal is within a day', sd.minutesNowLocal() >= 0 && sd.minutesNowLocal() < 1440);
+}
+
+console.log('\n9pm lock — the result cannot change after the announcement');
+{
+    ok('the companion day ends at the lock time', cfg.dayEndMin === RESULT_LOCK_MIN);
+
+    const unlocked = { userSteps: null, companionSteps: null };
+    ok('no lock leaves the companion alone', applyLock(7000, 9000, unlocked) === 7000);
+
+    const userWon = { userSteps: 9000, companionSteps: 8000 };
+    ok('a locked win survives a late burst', applyLock(8000, 14000, userWon) === 13000);
+    ok('the locked margin never moves', 14000 - applyLock(8000, 14000, userWon) === 1000);
+
+    const companionWon = { userSteps: 6000, companionSteps: 6300 };
+    ok('a locked loss cannot be walked off', applyLock(6300, 20000, companionWon) > 20000);
+
+    ok('post-lock steps are mirrored one for one',
+        applyLock(8000, 9500, userWon) - applyLock(8000, 9200, userWon) === 300);
+    ok('a stale lower total never rewinds the companion',
+        applyLock(8000, 8500, userWon) === 8000);
 }
 
 console.log('\nEdge cases');

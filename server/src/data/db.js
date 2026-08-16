@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS day_log (
   score_checkins   INTEGER NOT NULL DEFAULT 0,
   messages_sent    INTEGER NOT NULL DEFAULT 0,
   seconds_on_feed  INTEGER NOT NULL DEFAULT 0,
+  locked_user_steps       INTEGER,
+  locked_companion_steps  INTEGER,
   updated_at       INTEGER NOT NULL,
   PRIMARY KEY (participant_id, date_local)
 );
@@ -58,6 +60,10 @@ CREATE TABLE IF NOT EXISTS reflections (
     const cols = db.prepare('PRAGMA table_info(day_log)').all().map((c) => c.name);
     if (!cols.includes('score_checkins')) {
         db.exec('ALTER TABLE day_log ADD COLUMN score_checkins INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!cols.includes('locked_user_steps')) {
+        db.exec('ALTER TABLE day_log ADD COLUMN locked_user_steps INTEGER');
+        db.exec('ALTER TABLE day_log ADD COLUMN locked_companion_steps INTEGER');
     }
     if (cols.includes('app_opens')) {
         try {
@@ -138,6 +144,22 @@ function recordUsage(participantId, dateLocal, {
         participantId, dateLocal,
         scoreCheckins, messagesSent, secondsOnFeed,
         updatedAt: Date.now(),
+    });
+}
+
+const _lockResult = db.prepare(`
+  UPDATE day_log
+     SET locked_user_steps = @userSteps,
+         locked_companion_steps = @companionSteps,
+         updated_at = @updatedAt
+   WHERE participant_id = @participantId
+     AND date_local = @dateLocal
+     AND locked_user_steps IS NULL
+`);
+
+function lockResult(participantId, dateLocal, userSteps, companionSteps) {
+    _lockResult.run({
+        participantId, dateLocal, userSteps, companionSteps, updatedAt: Date.now(),
     });
 }
 
@@ -231,7 +253,7 @@ function getReflection(participantId, dateLocal) {
 module.exports = {
     transaction,
     createParticipant, getParticipant, getParticipantByNickname,
-    recordUserSteps, recordCompanionSteps, recordUsage,
+    recordUserSteps, recordCompanionSteps, recordUsage, lockResult,
     getDay, getDayLog, getWins,
     addMessage, recentMessages, messageHistory,
     saveReflection, getReflection,

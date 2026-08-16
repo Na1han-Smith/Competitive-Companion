@@ -1,10 +1,12 @@
 'use strict';
 
+const RESULT_LOCK_MIN = 21 * 60;
+
 const DEFAULT_CONFIG = {
     gaTarget: 8000,
     gaNoise: 500,
     dayStartMin: 7 * 60,    // 07:00
-    dayEndMin: 23 * 60,     // 23:00
+    dayEndMin: RESULT_LOCK_MIN,
     leadPct: 0.05,
     minLead: 200,
     defaultUsual: 8000,
@@ -83,8 +85,15 @@ function computeCompanion(p, cfg = DEFAULT_CONFIG) {
     throw new Error(`Unknown group: ${group}`);
 }
 
+function applyLock(companionSteps, userSteps, lock) {
+    if (!lock || lock.userSteps == null) return companionSteps;
+    return lock.companionSteps + Math.max(0, userSteps - lock.userSteps);
+}
+
 module.exports = {
     DEFAULT_CONFIG,
+    RESULT_LOCK_MIN,
+    applyLock,
     gaDailyTarget,
     gaCompanionSteps,
     usualBaseline,

@@ -54,6 +54,18 @@ and `python3`.
 No study data is exposed over HTTP. Snapshot the DB over SSH and query it
 locally — see the header of `analysis.sql` for the exact commands.
 
+## Daily rhythm
+
+The app schedules three local notifications a day: 09:00 and 14:00 (each jittered
+by up to ±20 minutes) and 21:00 exactly. Opening the app in a new slot pulls one
+companion message — morning is encouragement, midday reports the step difference,
+evening announces the winner and prompts the reflection.
+
+21:00 also settles the day. The first sync at or after 21:00 writes
+`locked_user_steps` / `locked_companion_steps` into `day_log`; from then until
+midnight the companion matches every further user step exactly, so totals keep
+climbing in step history but the winner cannot change.
+
 ## Notes
 
 - Binds to `127.0.0.1` only; nginx is the public entry point.

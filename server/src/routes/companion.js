@@ -4,6 +4,7 @@ const { Router } = require('express');
 const sd = require('../studyday');
 const db = require('../data/db');
 const { generateCompanionMessage } = require('../companion/message');
+const { RESULT_LOCK_MIN } = require('../companion/pacing');
 const { asyncRoute, requireParticipant } = require('./middleware');
 const { config } = require('../config');
 const router = Router();
@@ -21,6 +22,20 @@ function withinMessageLimit(participantId, today) {
     return true;
 }
 
+function slotFor(nowMin) {
+    if (nowMin < 12 * 60) return 'morning';
+    if (nowMin < RESULT_LOCK_MIN) return 'midday';
+    return 'evening';
+}
+
+function resultFor(row) {
+    const user = row?.user_steps ?? 0;
+    const companion = row?.companion_steps ?? 0;
+    if (user > companion) return 'user';
+    if (companion > user) return 'companion';
+    return 'tie';
+}
+
 const asFeedMessage = (m) => ({
     id: m.id,
     sender: m.role,
@@ -36,12 +51,12 @@ router.post('/companion/history', requireParticipant, (req, res) => {
 });
 
 /**
- * Body: { participantId, timeOfDay?, userReply? }
- * Steps, group and history all come from the database, not the client.
+ * Body: { participantId, userReply? }
+ * Steps, group, history and the time slot all come from the server, not the client.
  */
 router.post('/companion/message', requireParticipant, asyncRoute(async (req, res) => {
     const p = req.participant;
-    const { timeOfDay, userReply } = req.body ?? {};
+    const { userReply } = req.body ?? {};
     // Replying to the companion is a GC-only feature.
     if (userReply && p.study_group !== 'GC') {
         return res.status(403).json({ error: 'replies are not enabled for this group' });
@@ -51,6 +66,7 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
         return res.status(429).json({ error: 'daily message limit reached' });
     }
     const row = db.getDay(p.id, today);
+    const slot = slotFor(sd.minutesNowLocal());
     const history = db
         .recentMessages(p.id, 10)
         .map((m) => ({ sender: m.role, text: m.content }));
@@ -61,9 +77,10 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
     }
     const result = await generateCompanionMessage({
         group: p.study_group,
-        timeOfDay,
+        slot,
         userSteps: row?.user_steps ?? 0,
         companionSteps: row?.companion_steps ?? 0,
+        result: slot === 'evening' ? resultFor(row) : null,
         history,
         userReply,
     });

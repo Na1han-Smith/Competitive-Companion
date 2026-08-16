@@ -1,6 +1,6 @@
 'use strict';
 
-const { computeCompanion } = require('./pacing');
+const { computeCompanion, applyLock, RESULT_LOCK_MIN } = require('./pacing');
 const sd = require('../studyday');
 const db = require('../data/db');
 
@@ -11,6 +11,7 @@ const db = require('../data/db');
  */
 function recomputeCompanionSteps(participant, fromDate, nowMin) {
     const log = db.getDayLog(participant.id);
+    const today = sd.todayLocal();
     for (const row of log) {
         if (row.date_local < fromDate) continue;
         if (row.user_steps <= 0) continue;
@@ -27,7 +28,18 @@ function recomputeCompanionSteps(participant, fromDate, nowMin) {
             priorDailyTotals,
             isComplete: sd.isComplete(row.date_local),
         });
-        db.recordCompanionSteps(participant.id, row.date_local, companionSteps);
+
+        let lock = { userSteps: row.locked_user_steps, companionSteps: row.locked_companion_steps };
+        if (lock.userSteps == null && row.date_local === today && nowMin >= RESULT_LOCK_MIN) {
+            db.lockResult(participant.id, row.date_local, row.user_steps, companionSteps);
+            lock = { userSteps: row.user_steps, companionSteps };
+        }
+
+        db.recordCompanionSteps(
+            participant.id,
+            row.date_local,
+            applyLock(companionSteps, row.user_steps, lock)
+        );
     }
 }
 

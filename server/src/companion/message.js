@@ -21,7 +21,6 @@ current standings.
 Style rules:
 - Neutral and factual. No jokes, no trash-talk, no nicknames, no praise, no personality.
 - State the real numbers (their steps, your steps, who is ahead).
-- Match the time of day (morning, midday, evening).
 - No emojis.
 - Never mention that you are an AI or a language model.
 `.trim();
@@ -37,10 +36,18 @@ the current standings and nudges the user to walk more.
 Style rules:
 - Warm and playful, never mean, never insulting. Light trash-talk is fine.
 - Reference the real numbers when useful (their steps vs yours, who's ahead).
-- Match the time of day (morning = set the tone, midday = check-in, evening = wrap-up).
+- Usually end with a short, easy question so the user has something to answer.
 - No emojis unless it feels natural, at most one.
 - Never mention that you are an AI or a language model. Stay in character.
 `.trim();
+
+const SLOT_GOALS = {
+    morning: 'It is the morning check-in. Say something fun and energising to get them moving today. Numbers barely matter yet.',
+    midday: 'It is the midday check-in. Comment on how their day is going so far and on the step difference between the two of you.',
+    evening: "It is the evening check-in and today's result is now final. Announce who won today, then ask them to fill in their evening reflection in the app.",
+};
+
+const slotGoal = (slot) => SLOT_GOALS[slot] ?? SLOT_GOALS.midday;
 
 const OUTPUT_PLAIN = `
 Respond with JSON only, exactly this shape:
@@ -71,7 +78,13 @@ function personaForGroup(group) {
         : `${PERSONA_NEUTRAL}\n\n${OUTPUT_PLAIN}`;
 }
 
-function describeSituation({ timeOfDay, userSteps, companionSteps }) {
+const RESULT_TEXT = {
+    user: 'Final result: the user won today.',
+    companion: 'Final result: you won today.',
+    tie: 'Final result: today was a tie.',
+};
+
+function describeSituation({ slot, userSteps, companionSteps, result }) {
     const diff = (companionSteps ?? 0) - (userSteps ?? 0);
     let standing;
     if (diff > 0) standing = `You (companion) are ahead by ${diff} steps.`;
@@ -79,36 +92,54 @@ function describeSituation({ timeOfDay, userSteps, companionSteps }) {
     else standing = `You are tied.`;
 
     return [
-        `Time of day: ${timeOfDay ?? 'unknown'}.`,
+        slotGoal(slot),
         `User steps so far: ${userSteps ?? 0}.`,
         `Your (companion) steps so far: ${companionSteps ?? 0}.`,
         standing,
-    ].join(' ');
+        result ? RESULT_TEXT[result] : null,
+    ].filter(Boolean).join(' ');
 }
 
-const FALLBACKS = {
+const FALLBACK_REPLIES = ['Not for long — watch me.', "I'm going for a walk now."];
+
+const fallbackReplies = (group) => (isPlayful(group) ? FALLBACK_REPLIES : []);
+
+const FALLBACK_RESULT = {
     neutral: {
-        ahead: (d) => `I am ${d} steps ahead of you today.`,
-        behind: (d) => `You are ${d} steps ahead of me today.`,
-        tied: () => `We are level on steps today.`,
-        replies: [],
+        user: 'You finished ahead of me today.',
+        companion: 'I finished ahead of you today.',
+        tie: 'We finished level today.',
     },
     playful: {
-        ahead: (d) => `I'm ${d} steps ahead — catch me if you can!`,
-        behind: (d) => `Nice, you're ahead by ${d}. I'm coming for you.`,
-        tied: () => `We're dead even. Time for a walk?`,
-        replies: ['Not for long — watch me.', "I'm going for a walk now."],
+        user: 'You beat me today, nicely done.',
+        companion: 'I edged you out today.',
+        tie: 'Dead even today — nobody wins that one.',
     },
 };
 
-const fallbackSet = (group) => (isPlayful(group) ? FALLBACKS.playful : FALLBACKS.neutral);
-
-function fallbackMessage({ group, userSteps, companionSteps }) {
-    const set = fallbackSet(group);
+function fallbackMessage({ group, slot, userSteps, companionSteps, result }) {
+    const playful = isPlayful(group);
+    if (slot === 'morning') {
+        return playful
+            ? 'New day, fresh legs. Reckon you can stay ahead of me?'
+            : 'A new day of steps has started.';
+    }
+    if (slot === 'evening') {
+        const who = FALLBACK_RESULT[playful ? 'playful' : 'neutral'][result ?? 'tie'];
+        return `${who} Time for your evening reflection.`;
+    }
     const diff = (companionSteps ?? 0) - (userSteps ?? 0);
-    if (diff > 0) return set.ahead(diff);
-    if (diff < 0) return set.behind(-diff);
-    return set.tied();
+    if (diff > 0) {
+        return playful
+            ? `I'm ${diff} steps ahead — catch me if you can!`
+            : `I am ${diff} steps ahead of you today.`;
+    }
+    if (diff < 0) {
+        return playful
+            ? `Nice, you're ahead by ${-diff}. I'm coming for you.`
+            : `You are ${-diff} steps ahead of me today.`;
+    }
+    return playful ? `We're dead even. Time for a walk?` : `We are level on steps today.`;
 }
 
 /** Two non-empty strings or nothing — a single usable reply is not a usable pair. */
@@ -155,12 +186,12 @@ async function generateCompanionMessage(ctx) {
         console.error(`Companion LLM call failed [${ctx.group}]:`, err.message);
     }
 
-    const set = fallbackSet(ctx.group);
+    const defaults = fallbackReplies(ctx.group);
     if (!message) {
-        return { message: fallbackMessage(ctx), replies: set.replies, source: 'fallback' };
+        return { message: fallbackMessage(ctx), replies: defaults, source: 'fallback' };
     }
     // A good message with unusable replies still beats discarding the message.
-    return { message, replies: playful ? (replies ?? set.replies) : [], source: 'llm' };
+    return { message, replies: playful ? (replies ?? defaults) : [], source: 'llm' };
 }
 
 module.exports = { generateCompanionMessage };
