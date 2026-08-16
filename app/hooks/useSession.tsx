@@ -9,7 +9,7 @@ import {
 } from "react";
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getHealth, isUnreachable, sync, type DayRow } from "@/api";
+import { getHealth, isUnreachable, sync, type DayRow, type Wins } from "@/api";
 import { getDailySteps, requestStepPermission } from "@/health/steps";
 import { localDate } from "@/health/localDate";
 
@@ -31,6 +31,7 @@ type Session = {
     todaySteps: number;
     today: DayRow | null;
     days: DayRow[];
+    wins: Wins;
     studyDays: number;
     stepsError: string | null;
     online: boolean;
@@ -47,6 +48,7 @@ const SessionContext = createContext<Session>({
     todaySteps: 0,
     today: null,
     days: [],
+    wins: { player: 0, companion: 0 },
     studyDays: 10,
     stepsError: null,
     online: true,
@@ -81,6 +83,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const [todaySteps, setTodaySteps] = useState(0);
     const [today, setToday] = useState<DayRow | null>(null);
     const [days, setDays] = useState<DayRow[]>([]);
+    const [wins, setWins] = useState<Wins>({ player: 0, companion: 0 });
     const [stepsError, setStepsError] = useState<string | null>(null);
     const [online, setOnline] = useState(true);
     const studyDays = enrolment?.studyDays ?? 10;
@@ -104,6 +107,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 const r = await sync(enrolment.participantId, inWindow, appOpen);
                 setToday(r.today);
                 setDays(r.days);
+                if (r.wins) setWins(r.wins);
             } catch (e: any) {
                 if (isUnreachable(e)) setOnline(false);
                 else setStepsError(e?.message ?? "Could not read steps.");
@@ -176,6 +180,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 todaySteps,
                 today,
                 days,
+                wins,
                 studyDays,
                 stepsError,
                 online,

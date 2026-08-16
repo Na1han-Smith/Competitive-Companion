@@ -16,6 +16,8 @@ type Props = {
     image: any;
     companionSteps: number;
     playerSteps: number;
+    companionWins?: number;
+    playerWins?: number;
     offline?: boolean;
 };
 
@@ -23,6 +25,8 @@ export default function CompanionHeroCard({
     image,
     companionSteps,
     playerSteps,
+    companionWins = 0,
+    playerWins = 0,
     offline = false,
 }: Props) {
     const { width } = useWindowDimensions();
@@ -68,6 +72,17 @@ export default function CompanionHeroCard({
                 <Animated.View style={[styles.stage, idle]}>
                     <Image source={image} style={styles.image} />
                 </Animated.View>
+
+                <View style={styles.scoreboard} pointerEvents="none">
+                    <View style={styles.scorePlate}>
+                        <Text style={styles.scoreLabel}>WINS</Text>
+                        <View style={styles.scoreRow}>
+                            <Text style={styles.scoreNumber}>{companionWins}</Text>
+                            <Text style={styles.scoreVs}>vs</Text>
+                            <Text style={styles.scoreNumber}>{playerWins}</Text>
+                        </View>
+                    </View>
+                </View>
 
                 <View style={styles.statsContainer}>
                 <View style={styles.statBlock}>
@@ -122,6 +137,57 @@ const getStyles = (screenWidth: number) => {
             height: clamp(screenWidth * 0.52, 150, 260),
             resizeMode: "contain",
             backgroundColor: "#f5d7a1",
+        },
+
+        scoreboard: {
+            position: "absolute",
+            top: clamp(screenWidth * 0.015, 4, 10),
+            left: 0,
+            right: 0,
+            alignItems: "center",
+            zIndex: 2,
+        },
+
+        scorePlate: {
+            alignItems: "center",
+            backgroundColor: "rgba(58,20,4,0.62)",
+            borderRadius: 999,
+            borderWidth: 2,
+            borderColor: "#f2c14e",
+            paddingHorizontal: clamp(screenWidth * 0.05, 16, 26),
+            paddingTop: clamp(screenWidth * 0.008, 2, 5),
+            paddingBottom: clamp(screenWidth * 0.012, 4, 8),
+        },
+
+        scoreLabel: {
+            fontSize: clamp(screenWidth * 0.028, 9, 12),
+            letterSpacing: 3,
+            fontWeight: "700",
+            color: "#ffe9a8",
+        },
+
+        scoreRow: {
+            flexDirection: "row",
+            alignItems: "center",
+            gap: clamp(screenWidth * 0.03, 10, 16),
+        },
+
+        scoreNumber: {
+            fontSize: clamp(screenWidth * 0.095, 30, 46),
+            fontWeight: "900",
+            color: "#ffc93c",
+            textShadowColor: "rgba(0,0,0,0.6)",
+            textShadowOffset: { width: 0, height: 2 },
+            textShadowRadius: 3,
+            includeFontPadding: false,
+        },
+
+        scoreVs: {
+            fontSize: clamp(screenWidth * 0.038, 13, 18),
+            fontWeight: "800",
+            letterSpacing: 1,
+            color: "#ffe9a8",
+            includeFontPadding: false,
         },
 
         statsContainer: {

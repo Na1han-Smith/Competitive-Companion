@@ -53,7 +53,7 @@ export default function HomeScreen() {
     const insets = useSafeAreaInsets();
     const { styles } = getHomeLayoutStyles(width, height, insets.top, insets.bottom);
 
-    const { participantId, group, todaySteps, today, stepsError, online, setOnline, reportFeedSeconds } =
+    const { participantId, group, todaySteps, today, wins, stepsError, online, setOnline, reportFeedSeconds } =
         useSession();
     const canReply = group === "GC";
     const [messages, setMessages] = useState<FeedMessage[]>([]);
@@ -163,6 +163,8 @@ export default function HomeScreen() {
                         image={require("../../assets/images/companion.png")}
                         companionSteps={today?.companion_steps ?? 0}
                         playerSteps={todaySteps}
+                        companionWins={wins.companion}
+                        playerWins={wins.player}
                         offline={!online}
                     />
                 </View>

@@ -76,7 +76,9 @@ export type DayRow = {
     day_number: number;
 };
 
-export type SyncResponse = { today: DayRow | null; days: DayRow[] };
+export type Wins = { player: number; companion: number };
+
+export type SyncResponse = { today: DayRow | null; days: DayRow[]; wins: Wins };
 
 export function sync(
     participantId: string,
