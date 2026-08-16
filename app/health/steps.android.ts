@@ -1,12 +1,18 @@
+import { Linking } from "react-native";
 import {
     aggregateGroupByPeriod,
     getSdkStatus,
     initialize,
+    openHealthConnectSettings,
     requestPermission,
     SdkAvailabilityStatus,
 } from "react-native-health-connect";
 import { localDate, startOfDayAgo } from "./localDate";
 import type { DailySteps } from "./steps";
+
+export function isStepModuleLinked() {
+    return typeof getSdkStatus === "function";
+}
 
 export async function isStepsAvailable() {
     return (await getSdkStatus()) === SdkAvailabilityStatus.SDK_AVAILABLE;
@@ -22,9 +28,6 @@ export async function requestStepPermission() {
 export async function getDailySteps(days: number): Promise<DailySteps[]> {
     if (!(await isStepsAvailable())) return [];
     await initialize();
-    // Aggregate, not readRecords: Health Connect only de-duplicates overlapping writers
-    // (Samsung Health and Garmin both pushing steps) inside aggregation. Raw records
-    // double-count.
     const groups = await aggregateGroupByPeriod({
         recordType: "Steps",
         timeRangeFilter: {
@@ -38,4 +41,13 @@ export async function getDailySteps(days: number): Promise<DailySteps[]> {
         date: localDate(new Date(g.startTime)),
         steps: Math.round(g.result.COUNT_TOTAL ?? 0),
     }));
+}
+
+/** Step permissions live in Health Connect on Android, not in the app's own settings page. */
+export async function openStepSettings() {
+    try {
+        openHealthConnectSettings();
+    } catch {
+        await Linking.openSettings();
+    }
 }

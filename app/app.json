@@ -18,7 +18,8 @@
       "infoPlist": {
         "NSHealthShareUsageDescription": "Companion reads your daily step count so you can compete against your companion.",
         "NSHealthUpdateUsageDescription": "Companion does not write any data to Health.",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "LSApplicationQueriesSchemes": ["x-apple-health"]
       }
     },
     "android": {

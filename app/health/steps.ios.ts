@@ -1,3 +1,4 @@
+import { Linking, NativeModules } from "react-native";
 import AppleHealthKit, {
     type HealthKitPermissions,
     type HealthValue,
@@ -9,32 +10,63 @@ const permissions: HealthKitPermissions = {
     permissions: { read: [AppleHealthKit.Constants.Permissions.StepCount], write: [] },
 };
 
+let nativeModule: any;
+function healthKit(): any {
+    if (nativeModule === undefined) {
+        nativeModule = (NativeModules as any).AppleHealthKit ?? null;
+    }
+    return nativeModule;
+}
+
+export function isStepModuleLinked() {
+    return typeof healthKit()?.initHealthKit === "function";
+}
+
 export async function isStepsAvailable() {
+    const hk = healthKit();
+    if (typeof hk?.isAvailable !== "function") return false;
     return new Promise<boolean>((resolve) =>
-        AppleHealthKit.isAvailable((_err, ok) => resolve(!!ok))
+        hk.isAvailable((_err: unknown, ok: boolean) => resolve(!!ok))
     );
 }
 
 export async function requestStepPermission() {
+    const hk = healthKit();
+    if (typeof hk?.initHealthKit !== "function") {
+        throw new Error("Step tracking is not available in this build of the app.");
+    }
     return new Promise<boolean>((resolve) =>
-        AppleHealthKit.initHealthKit(permissions, (err) => resolve(!err))
+        hk.initHealthKit(permissions, (err: unknown) => resolve(!err))
     );
 }
 
 export async function getDailySteps(days: number): Promise<DailySteps[]> {
-    // getDailyStepCountSamples is a statistics query, which is the only kind that
-    // de-duplicates iPhone and Garmin writing the same steps. Sample queries don't.
+    const hk = healthKit();
+    if (typeof hk?.getDailyStepCountSamples !== "function") {
+        throw new Error("Step tracking is not available in this build of the app.");
+    }
+
     const samples = await new Promise<HealthValue[]>((resolve, reject) =>
-        AppleHealthKit.getDailyStepCountSamples(
+        hk.getDailyStepCountSamples(
             {
                 startDate: startOfDayAgo(days - 1).toISOString(),
                 endDate: new Date().toISOString(),
             },
-            (err, results) => (err ? reject(new Error(String(err))) : resolve(results ?? []))
+            (err: unknown, results: HealthValue[]) =>
+                err ? reject(new Error(String(err))) : resolve(results ?? [])
         )
     );
     return samples.map((s) => ({
         date: localDate(new Date(s.startDate)),
         steps: Math.round(s.value),
     }));
+}
+
+/** Health permissions live in the Health app on iOS, not in the app's own settings page. */
+export async function openStepSettings() {
+    try {
+        await Linking.openURL("x-apple-health://");
+    } catch {
+        await Linking.openSettings();
+    }
 }
