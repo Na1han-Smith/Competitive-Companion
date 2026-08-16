@@ -22,8 +22,8 @@ const HOW_TO_USE = [
 ];
 
 const SETTINGS_HINT = Platform.select({
-    ios: "In the Health app: Profile → Apps & Services → Competitive Companion → turn on Steps.",
-    android: "In Health Connect: App permissions → Competitive Companion → allow Steps.",
+    ios: "In the Health app:\nProfile → Apps → Competitive Companion",
+    android: "In Health Connect:\nApp permissions → Competitive Companion",
     default: "Allow step access for Competitive Companion in your device's health settings.",
 });
 
@@ -99,13 +99,25 @@ export default function InfoScreen() {
                 ) : (
                     <View style={styles.card}>
                         <Text style={styles.enrolled}>
-                            You are successfully enrolled in Group {group!.slice(1)}
+                            ✓ You are successfully enrolled in{" "}
+                            <Text style={styles.enrolledValue}>Group {group!.slice(1)}</Text>
                         </Text>
                         <Text style={styles.enrolled}>
-                            Your nickname is {enrolment!.nickname}
+                            ✓ Your nickname is{" "}
+                            <Text style={styles.enrolledValue}>{enrolment!.nickname}</Text>
                         </Text>
                     </View>
                 )}
+
+                <View style={styles.card}>
+                    <Text style={styles.heading}>Using The App:</Text>
+                    {bullets.map((line) => (
+                        <View key={line} style={styles.bulletRow}>
+                            <Text style={styles.bullet}>{"•"}</Text>
+                            <Text style={styles.bulletText}>{line}</Text>
+                        </View>
+                    ))}
+                </View>
 
                 <View style={styles.card}>
                     <Text style={styles.heading}>Step Data</Text>
@@ -126,16 +138,6 @@ export default function InfoScreen() {
 
                     <Text style={styles.note}>{SETTINGS_HINT}</Text>
                     {stepsError ? <Text style={styles.error}>{stepsError}</Text> : null}
-                </View>
-
-                <View style={styles.card}>
-                    <Text style={styles.heading}>Using The App:</Text>
-                    {bullets.map((line) => (
-                        <View key={line} style={styles.bulletRow}>
-                            <Text style={styles.bullet}>{"•"}</Text>
-                            <Text style={styles.bulletText}>{line}</Text>
-                        </View>
-                    ))}
                 </View>
             </ScrollView>
     );
@@ -192,7 +194,11 @@ const styles = StyleSheet.create({
         fontSize: 17,
         fontWeight: "700",
         color: appColors.playerSecondary,
-        textAlign: "center",
+        lineHeight: 24,
+    },
+
+    enrolledValue: {
+        color: "#5c3a16",
     },
 
     heading: {
