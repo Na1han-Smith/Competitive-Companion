@@ -10,7 +10,7 @@ import {
     View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { clamp, appColors, globalStyles } from "@/styles/global";
+import { clamp, appColors } from "@/styles/global";
 import Background from "../../components/Background";
 import { reflectionStatus, saveReflection } from "@/api";
 import { useSession } from "@/hooks/useSession";
@@ -130,10 +130,20 @@ export default function ReflectionScreen() {
                 ]}
                 showsVerticalScrollIndicator={false}
             >
-                <Text style={globalStyles.title}>Daily Reflection</Text>
-                <Text style={styles.subtitle}>
-                    1 = Strongly disagree, 4 = Neither agree nor disagree, 7 = Strongly agree
-                </Text>
+                <View style={styles.headerCard}>
+                    <Text style={styles.title}>Daily Reflection ✨</Text>
+                    <Text style={styles.tagline}>So… how did today treat you?</Text>
+
+                    <View style={styles.legend}>
+                        <Text style={styles.legendText}>
+                            <Text style={styles.legendNumber}>1</Text> = Strongly disagree
+                            {"   ·   "}
+                            <Text style={styles.legendNumber}>4</Text> = Neither agree nor disagree
+                            {"   ·   "}
+                            <Text style={styles.legendNumber}>7</Text> = Strongly agree
+                        </Text>
+                    </View>
+                </View>
 
                 {SCALE_QUESTIONS.map((q) => (
                     <View key={q.id} style={styles.questionCard}>
@@ -244,9 +254,11 @@ export default function ReflectionScreen() {
                 </Pressable>
 
                 {submitted ? (
-                    <Text style={styles.saved}>
-                        Saved. You can change your answers until the end of the day.
-                    </Text>
+                    <View style={styles.savedBanner}>
+                        <Text style={styles.savedText}>
+                            Saved ✓  You can change your answers until the end of the day.
+                        </Text>
+                    </View>
                 ) : null}
             </ScrollView>
         </Background>
@@ -266,10 +278,54 @@ const getStyles = (screenWidth: number) => {
             gap: clamp(screenWidth * 0.03, 10, 16),
         },
 
-        subtitle: {
-            fontSize: clamp(screenWidth * 0.033, 12, 14),
-            color: "#5c3a16",
+        headerCard: {
+            backgroundColor: "rgba(255,255,255,0.95)",
+            borderRadius: clamp(screenWidth * 0.045, 14, 20),
+            borderWidth: 2,
+            borderColor: appColors.companionPrimary,
+            paddingVertical: clamp(screenWidth * 0.035, 12, 16),
+            paddingHorizontal: clamp(screenWidth * 0.035, 12, 16),
+            alignItems: "center",
+            gap: 6,
+        },
+
+        title: {
+            fontSize: clamp(screenWidth * 0.075, 26, 34),
+            fontWeight: "800",
+            color: appColors.companionPrimary,
             textAlign: "center",
+            letterSpacing: 0.5,
+        },
+
+        tagline: {
+            fontSize: clamp(screenWidth * 0.034, 12, 15),
+            color: appColors.companionSecondary,
+            fontStyle: "italic",
+            textAlign: "center",
+        },
+
+        legend: {
+            marginTop: 4,
+            alignSelf: "stretch",
+            backgroundColor: "#faf3e6",
+            borderWidth: 1,
+            borderColor: "#e2d2b6",
+            borderRadius: 10,
+            paddingVertical: 8,
+            paddingHorizontal: 10,
+        },
+
+        legendText: {
+            fontSize: clamp(screenWidth * 0.033, 12, 14),
+            color: "#3d2a12",
+            textAlign: "center",
+            fontWeight: "500",
+            lineHeight: clamp(screenWidth * 0.046, 17, 20),
+        },
+
+        legendNumber: {
+            fontWeight: "800",
+            color: appColors.companionPrimary,
         },
 
         questionCard: {
@@ -376,10 +432,20 @@ const getStyles = (screenWidth: number) => {
             fontSize: 13,
         },
 
-        saved: {
+        savedBanner: {
+            backgroundColor: "rgba(255,255,255,0.95)",
+            borderWidth: 2,
+            borderColor: appColors.playerPrimary,
+            borderRadius: 12,
+            paddingVertical: 10,
+            paddingHorizontal: 12,
+        },
+
+        savedText: {
             textAlign: "center",
-            color: "#5c3a16",
-            fontSize: 13,
+            color: appColors.playerSecondary,
+            fontSize: clamp(screenWidth * 0.034, 12, 15),
+            fontWeight: "600",
         },
     });
 };
