@@ -36,8 +36,9 @@ type Session = {
     stepsError: string | null;
     online: boolean;
     setOnline: (v: boolean) => void;
-    refresh: (appOpen?: boolean) => Promise<void>;
+    refresh: () => Promise<void>;
     reportFeedSeconds: (seconds: number) => Promise<void>;
+    reportScoreCheckin: () => Promise<void>;
 };
 
 const SessionContext = createContext<Session>({
@@ -55,6 +56,7 @@ const SessionContext = createContext<Session>({
     setOnline: () => {},
     refresh: async () => {},
     reportFeedSeconds: async () => {},
+    reportScoreCheckin: async () => {},
 });
 
 function lastStudyDate(startDate: string, studyDays: number) {
@@ -90,7 +92,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const busy = useRef(false);
 
     const refresh = useCallback(
-        async (appOpen = false) => {
+        async () => {
             if (!enrolment || busy.current) return;
             busy.current = true;
             setStepsError(null);
@@ -104,7 +106,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                     (d) => d.date >= enrolment.startDate && d.date <= last && d.date <= now
                 );
 
-                const r = await sync(enrolment.participantId, inWindow, appOpen);
+                const r = await sync(enrolment.participantId, inWindow);
                 setToday(r.today);
                 setDays(r.days);
                 if (r.wins) setWins(r.wins);
@@ -128,13 +130,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         [enrolment]
     );
 
+    /** One check-in per tap of "Check Scores". */
+    const reportScoreCheckin = useCallback(async () => {
+        if (!enrolment) return;
+        try {
+            const r = await sync(enrolment.participantId, [], true);
+            setToday(r.today);
+            setDays(r.days);
+            if (r.wins) setWins(r.wins);
+        } catch (e: any) {
+            if (isUnreachable(e)) setOnline(false);
+        }
+    }, [enrolment]);
+
     useEffect(() => {
-        void refresh(true);
+        void refresh();
     }, [refresh]);
 
     useEffect(() => {
         const sub = AppState.addEventListener("change", (s) => {
-            if (s === "active") void refresh(true);
+            if (s === "active") void refresh();
         });
         return () => sub.remove();
     }, [refresh]);
@@ -187,6 +202,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 setOnline,
                 refresh,
                 reportFeedSeconds,
+                reportScoreCheckin,
             }}
         >
             {children}

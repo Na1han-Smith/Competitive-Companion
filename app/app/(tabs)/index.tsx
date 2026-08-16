@@ -52,13 +52,30 @@ export default function HomeScreen() {
     const insets = useSafeAreaInsets();
     const { styles } = getHomeLayoutStyles(width, height, insets.top, insets.bottom);
 
-    const { participantId, group, todaySteps, today, wins, stepsError, online, setOnline, reportFeedSeconds } =
-        useSession();
+    const {
+        participantId,
+        group,
+        todaySteps,
+        today,
+        wins,
+        stepsError,
+        online,
+        setOnline,
+        reportFeedSeconds,
+        reportScoreCheckin,
+    } = useSession();
     const canReply = group === "GC";
     const [messages, setMessages] = useState<FeedMessage[]>([]);
     const [replies, setReplies] = useState<[string, string]>(OPENING_REPLIES);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [scoresOpen, setScoresOpen] = useState(false);
+
+    // Opening the score view is the declared "check-in" measure.
+    const openScores = useCallback(() => {
+        setScoresOpen(true);
+        void reportScoreCheckin();
+    }, [reportScoreCheckin]);
 
     const scrollRef = useRef<ScrollView>(null);
     useEffect(() => {
@@ -164,6 +181,9 @@ export default function HomeScreen() {
                         companionWins={wins.companion}
                         playerWins={wins.player}
                         offline={!online}
+                        expanded={scoresOpen}
+                        onOpen={openScores}
+                        onClose={() => setScoresOpen(false)}
                     />
                 </View>
 

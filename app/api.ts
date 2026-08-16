@@ -83,13 +83,13 @@ export type SyncResponse = { today: DayRow | null; days: DayRow[]; wins: Wins };
 export function sync(
     participantId: string,
     days: { date: string; steps: number }[],
-    appOpen = false,
+    scoreCheckin = false,
     secondsOnFeed = 0
 ) {
     return post<SyncResponse>("/sync", {
         participantId,
         days,
-        appOpen,
+        scoreCheckin,
         secondsOnFeed,
     });
 }
