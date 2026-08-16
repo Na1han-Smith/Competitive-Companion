@@ -45,21 +45,24 @@ export async function getDailySteps(days: number): Promise<DailySteps[]> {
     if (typeof hk?.getDailyStepCountSamples !== "function") {
         throw new Error("Step tracking is not available in this build of the app.");
     }
-
-    const samples = await new Promise<HealthValue[]>((resolve, reject) =>
+    const buckets = await new Promise<HealthValue[]>((resolve, reject) =>
         hk.getDailyStepCountSamples(
             {
                 startDate: startOfDayAgo(days - 1).toISOString(),
                 endDate: new Date().toISOString(),
+                period: 60,
+                ascending: true,
             },
             (err: unknown, results: HealthValue[]) =>
                 err ? reject(new Error(String(err))) : resolve(results ?? [])
         )
     );
-    return samples.map((s) => ({
-        date: localDate(new Date(s.startDate)),
-        steps: Math.round(s.value),
-    }));
+    const totals = new Map<string, number>();
+    for (const b of buckets) {
+        const date = localDate(new Date(b.startDate));
+        totals.set(date, (totals.get(date) ?? 0) + b.value);
+    }
+    return [...totals].map(([date, steps]) => ({ date, steps: Math.round(steps) }));
 }
 
 /** Health permissions live in the Health app on iOS, not in the app's own settings page. */
