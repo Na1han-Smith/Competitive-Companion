@@ -12,6 +12,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getHealth, isUnreachable, sync, type DayRow, type Wins } from "@/api";
 import { getDailySteps, requestStepPermission } from "@/health/steps";
 import { localDate } from "@/health/localDate";
+import { ensureNotificationsScheduled } from "@/notifications";
 
 const STORAGE_KEY = "enrolment";
 
@@ -146,6 +147,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         void refresh();
     }, [refresh]);
+
+    useEffect(() => {
+        if (!enrolment) return;
+        void ensureNotificationsScheduled(enrolment.startDate, enrolment.studyDays);
+    }, [enrolment]);
 
     useEffect(() => {
         const sub = AppState.addEventListener("change", (s) => {

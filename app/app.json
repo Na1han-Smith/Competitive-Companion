@@ -71,7 +71,8 @@
           "healthSharePermission": "Companion reads your daily step count so you can compete against your companion."
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -40,10 +40,10 @@ function shortTime(iso: string) {
     return `${h % 12 === 0 ? 12 : h % 12}:${m}${h < 12 ? "am" : "pm"}`;
 }
 
-function timeOfDay(d = new Date()) {
+function slotNow(d = new Date()) {
     const h = d.getHours();
     if (h < 12) return "morning";
-    if (h < 17) return "midday";
+    if (h < 21) return "midday";
     return "evening";
 }
 
@@ -92,9 +92,9 @@ export default function HomeScreen() {
             const h = await messageHistory(participantId);
             setMessages(h.messages);
 
-            const slot = `${localDate(new Date())}:${timeOfDay()}`;
+            const slot = `${localDate(new Date())}:${slotNow()}`;
             if ((await AsyncStorage.getItem(SLOT_KEY)) !== slot) {
-                const r = await sendMessage(participantId, { timeOfDay: timeOfDay() });
+                const r = await sendMessage(participantId);
                 await AsyncStorage.setItem(SLOT_KEY, slot);
                 setMessages((prev) => [...prev, r.companionMessage]);
                 if (r.replies?.length === 2) setReplies(r.replies as [string, string]);
@@ -154,7 +154,7 @@ export default function HomeScreen() {
         setSending(true);
         setError(null);
         try {
-            const r = await sendMessage(participantId, { userReply: text, timeOfDay: timeOfDay() });
+            const r = await sendMessage(participantId, { userReply: text });
             await new Promise((resolve) => setTimeout(resolve, TYPING_PAUSE_MS));
             setMessages((prev) => [...prev, r.companionMessage]);
             if (r.replies?.length === 2) setReplies(r.replies as [string, string]);
