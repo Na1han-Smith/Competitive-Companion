@@ -132,7 +132,7 @@ export default function CompanionHeroCard({
         <View style={styles.statsContainer}>
             <View style={styles.statBlock}>
                 <Text style={styles.statLabel}>Companion</Text>
-                <Text style={[styles.statValue, { color: appColors.companionSecondary }]}>
+                <Text style={[styles.statValue, { color: appColors.companionPrimary }]}>
                     {companionSteps.toLocaleString()}
                 </Text>
             </View>
@@ -141,7 +141,7 @@ export default function CompanionHeroCard({
 
             <View style={styles.statBlock}>
                 <Text style={styles.statLabel}>You</Text>
-                <Text style={[styles.statValue, { color: appColors.playerSecondary }]}>
+                <Text style={[styles.statValue, { color: appColors.playerPrimary }]}>
                     {playerSteps.toLocaleString()}
                 </Text>
             </View>

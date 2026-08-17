@@ -46,7 +46,7 @@ const getStyles = (screenWidth: number) => {
         replyRow: {
             flexDirection: "row",
             alignItems: "center",
-            backgroundColor: "#f2f2f2",
+            backgroundColor: "#eaeaea",
             borderColor: appColors.playerPrimary,
             borderWidth: 3,
             borderRadius: clamp(screenWidth * 0.035, 12, 16),

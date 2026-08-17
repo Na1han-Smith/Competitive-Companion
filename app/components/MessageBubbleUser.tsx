@@ -31,7 +31,7 @@ const getStyles = (screenWidth: number) => {
         bubble: {
             alignSelf: "flex-end",
             maxWidth: bubbleWidth,
-            backgroundColor: "#ffffff",
+            backgroundColor: "#eef8f4",
             borderColor: appColors.playerPrimary,
             borderWidth: 2,
             paddingVertical: clamp(screenWidth * 0.028, 10, 14),

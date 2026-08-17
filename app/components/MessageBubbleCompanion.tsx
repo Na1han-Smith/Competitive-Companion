@@ -38,7 +38,7 @@ const getStyles = (screenWidth: number) => {
         bubble: {
             alignSelf: "flex-start",
             maxWidth: bubbleWidth,
-            backgroundColor: "#ffffff",
+            backgroundColor: "#f6e3e3",
             borderColor: appColors.companionPrimary,
             borderWidth: 2,
             paddingVertical: clamp(screenWidth * 0.028, 10, 14),
@@ -59,15 +59,15 @@ const getStyles = (screenWidth: number) => {
             width: avatarSize,
             height: avatarSize,
             borderRadius: avatarSize / 2,
-            backgroundColor: "#f5d7a1",
+            backgroundColor: "#faf2f2",
             overflow: "hidden",
             alignItems: "center",
             justifyContent: "center",
         },
 
         avatarImage: {
-            width: "84%",
-            height: "84%",
+            width: "100%",
+            height: "100%",
             resizeMode: "contain",
         },
 

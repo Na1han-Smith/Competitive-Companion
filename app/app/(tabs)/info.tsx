@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
 
     note: {
         fontSize: 13,
-        color: "#4a3b22",
+        color: "#5c3a16",
         lineHeight: 18,
     },
 

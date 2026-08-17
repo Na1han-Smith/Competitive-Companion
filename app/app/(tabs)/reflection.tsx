@@ -15,12 +15,12 @@ import { reflectionStatus, saveReflection } from "@/api";
 import { useSession } from "@/hooks/useSession";
 
 const SCALE_QUESTIONS = [
-    { id: "d1", label: "D1", text: "I felt motivated to be physically active today." },
-    { id: "d2", label: "D2", text: "The companion motivated me to increase my step count today." },
-    { id: "d3", label: "D3", text: "I wanted to match or beat the companion today." },
-    { id: "d4", label: "D4", text: "I was interested in checking my progress compared with the companion today." },
-    { id: "d5", label: "D5", text: "Interacting with the companion felt enjoyable today." },
-    { id: "d6", label: "D6", text: "Interacting with the companion felt annoying or discouraging today." },
+    { id: "d1", label: "1", text: "I felt motivated to be physically active today." },
+    { id: "d2", label: "2", text: "The companion motivated me to increase my step count today." },
+    { id: "d3", label: "3", text: "I wanted to match or beat the companion today." },
+    { id: "d4", label: "4", text: "I was interested in checking my progress compared with the companion today." },
+    { id: "d5", label: "5", text: "Interacting with the companion felt enjoyable today." },
+    { id: "d6", label: "6", text: "Interacting with the companion felt annoying or discouraging today." },
 ];
 
 const SCALE_LEGEND: [string, string][] = [
@@ -70,7 +70,6 @@ export default function ReflectionScreen() {
             prev.includes(option) ? prev.filter((o) => o !== option) : [...prev, option]
         );
 
-    // Today's saved answers come back from the server, so a restart never loses them.
     useEffect(() => {
         if (!participantId) return;
         reflectionStatus(participantId)
@@ -97,11 +96,11 @@ export default function ReflectionScreen() {
         }
         const missing = SCALE_QUESTIONS.find((q) => !scaleAnswers[q.id]);
         if (missing) {
-            setError(`Please answer ${missing.label}.`);
+            setError(`Please answer question ${missing.label}.`);
             return;
         }
         if (!d7) {
-            setError("Please answer D7.");
+            setError("Please answer question 7.");
             return;
         }
         setSaving(true);
@@ -137,7 +136,7 @@ export default function ReflectionScreen() {
                 showsVerticalScrollIndicator={false}
             >
                 <View style={styles.headerCard}>
-                    <Text style={styles.title}>Daily Reflection ✨</Text>
+                    <Text style={styles.title}>Evening Reflection</Text>
                     <Text style={styles.tagline}>So… how did today treat you?</Text>
 
                     <View style={styles.legend}>
@@ -183,7 +182,7 @@ export default function ReflectionScreen() {
 
                 <View style={styles.questionCard}>
                     <Text style={styles.questionText}>
-                        D7. Were your steps today affected by factors outside the app?
+                        7. Were your steps today affected by factors outside the app?
                     </Text>
                     <View style={styles.optionsWrap}>
                         {D7_OPTIONS.map((option) => {
@@ -207,7 +206,7 @@ export default function ReflectionScreen() {
 
                 <View style={styles.questionCard}>
                     <Text style={styles.questionText}>
-                        D8. Which factors affected your step count today? Select all that apply.
+                        8. Which factors affected your step count today? Select all that apply.
                     </Text>
                     <View style={styles.optionsWrap}>
                         {D8_OPTIONS.map((option) => {
@@ -231,7 +230,7 @@ export default function ReflectionScreen() {
 
                 <View style={styles.questionCard}>
                     <Text style={styles.questionText}>
-                        D9. Optional: Briefly explain how these factors affected your step count
+                        9. Optional: Briefly explain how these factors affected your step count
                         today.
                     </Text>
                     <TextInput
@@ -239,7 +238,7 @@ export default function ReflectionScreen() {
                         value={d9}
                         onChangeText={setD9}
                         placeholder="Type your answer here…"
-                        placeholderTextColor="#9c8a70"
+                        placeholderTextColor="#8a6031"
                         multiline
                         maxLength={1000}
                     />
@@ -283,10 +282,10 @@ const getStyles = (screenWidth: number) => {
         },
 
         headerCard: {
-            backgroundColor: "rgba(255,255,255,0.95)",
+            backgroundColor: "#f5d7a1",
             borderRadius: clamp(screenWidth * 0.045, 14, 20),
             borderWidth: 2,
-            borderColor: appColors.companionPrimary,
+            borderColor: appColors.companionSecondary,
             paddingVertical: clamp(screenWidth * 0.035, 12, 16),
             paddingHorizontal: clamp(screenWidth * 0.035, 12, 16),
             alignItems: "center",
@@ -296,14 +295,14 @@ const getStyles = (screenWidth: number) => {
         title: {
             fontSize: clamp(screenWidth * 0.075, 26, 34),
             fontWeight: "800",
-            color: appColors.companionPrimary,
+            color: appColors.companionSecondary,
             textAlign: "center",
             letterSpacing: 0.5,
         },
 
         tagline: {
             fontSize: clamp(screenWidth * 0.034, 12, 15),
-            color: appColors.companionSecondary,
+            color: "#8a6031",
             fontStyle: "italic",
             textAlign: "center",
         },
@@ -311,9 +310,9 @@ const getStyles = (screenWidth: number) => {
         legend: {
             marginTop: 4,
             alignSelf: "stretch",
-            backgroundColor: "#faf3e6",
+            backgroundColor: "#e6c48f",
             borderWidth: 1,
-            borderColor: "#e2d2b6",
+            borderColor: "#c9a97a",
             borderRadius: 10,
             paddingVertical: 8,
             paddingHorizontal: 12,
@@ -322,28 +321,28 @@ const getStyles = (screenWidth: number) => {
 
         legendText: {
             fontSize: clamp(screenWidth * 0.033, 12, 14),
-            color: "#3d2a12",
+            color: "#5c3a16",
             fontWeight: "500",
             lineHeight: clamp(screenWidth * 0.048, 18, 21),
         },
 
         legendNumber: {
             fontWeight: "800",
-            color: appColors.companionPrimary,
+            color: appColors.companionSecondary,
         },
 
         questionCard: {
-            backgroundColor: "#ffffff",
+            backgroundColor: "#f5d7a1",
             borderRadius: clamp(screenWidth * 0.04, 12, 18),
-            borderWidth: 2,
-            borderColor: appColors.companionPrimary,
+            borderWidth: 1,
+            borderColor: "#c9a97a",
             padding: clamp(screenWidth * 0.035, 12, 16),
             gap: 10,
         },
 
         questionText: {
             fontSize: clamp(screenWidth * 0.038, 14, 16),
-            color: "#111111",
+            color: "#5c3a16",
             fontWeight: "600",
         },
 
@@ -357,23 +356,25 @@ const getStyles = (screenWidth: number) => {
             height: clamp(screenWidth * 0.098, 32, 44),
             borderRadius: 999,
             borderWidth: 2,
-            borderColor: appColors.companionSecondary,
+            borderColor: "#c9a97a",
+            backgroundColor: "#e6c48f",
             alignItems: "center",
             justifyContent: "center",
         },
 
         scaleDotActive: {
-            backgroundColor: appColors.companionPrimary,
+            backgroundColor: appColors.companionSecondary,
+            borderColor: appColors.companionSecondary,
         },
 
         scaleDotText: {
             fontSize: clamp(screenWidth * 0.036, 13, 16),
-            color: appColors.companionSecondary,
+            color: "#5c3a16",
             fontWeight: "600",
         },
 
         scaleDotTextActive: {
-            color: "#ffffff",
+            color: "#ffe9a8",
         },
 
         optionsWrap: {
@@ -387,45 +388,50 @@ const getStyles = (screenWidth: number) => {
             paddingHorizontal: 12,
             borderRadius: 999,
             borderWidth: 2,
-            borderColor: appColors.companionSecondary,
+            borderColor: "#c9a97a",
+            backgroundColor: "#e6c48f",
         },
 
         chipActive: {
-            backgroundColor: appColors.companionPrimary,
+            backgroundColor: appColors.companionSecondary,
+            borderColor: appColors.companionSecondary,
         },
 
         chipText: {
             fontSize: clamp(screenWidth * 0.034, 12, 15),
-            color: appColors.companionSecondary,
+            color: "#5c3a16",
         },
 
         chipTextActive: {
-            color: "#ffffff",
+            color: "#ffe9a8",
         },
 
         textInput: {
             minHeight: 70,
             borderRadius: 12,
             borderWidth: 2,
-            borderColor: "#d7c4a5",
-            backgroundColor: "#faf3e6",
+            borderColor: "#c9a97a",
+            backgroundColor: "#e6c48f",
             padding: 12,
             fontSize: clamp(screenWidth * 0.034, 12, 15),
-            color: "#111111",
+            color: "#5c3a16",
             textAlignVertical: "top",
         },
 
         submit: {
             backgroundColor: appColors.playerPrimary,
-            borderRadius: 12,
+            borderRadius: 999,
+            borderWidth: 2,
+            borderColor: appColors.playerSecondary,
             paddingVertical: 14,
             alignItems: "center",
         },
 
         submitText: {
-            color: "#ffffff",
-            fontSize: 16,
-            fontWeight: "700",
+            color: "#eafff5",
+            fontSize: clamp(screenWidth * 0.045, 15, 20),
+            fontWeight: "800",
+            letterSpacing: 1,
         },
 
         error: {
@@ -437,7 +443,7 @@ const getStyles = (screenWidth: number) => {
         },
 
         savedBanner: {
-            backgroundColor: "rgba(255,255,255,0.95)",
+            backgroundColor: "#f5d7a1",
             borderWidth: 2,
             borderColor: appColors.playerPrimary,
             borderRadius: 12,
@@ -448,14 +454,14 @@ const getStyles = (screenWidth: number) => {
 
         savedTitle: {
             textAlign: "center",
-            color: appColors.playerPrimary,
+            color: appColors.playerSecondary,
             fontSize: clamp(screenWidth * 0.042, 15, 18),
             fontWeight: "800",
         },
 
         savedText: {
             textAlign: "center",
-            color: appColors.playerSecondary,
+            color: "#5c3a16",
             fontSize: clamp(screenWidth * 0.034, 12, 15),
             fontWeight: "600",
         },
