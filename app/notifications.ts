@@ -5,7 +5,7 @@ import { localDate } from "@/health/localDate";
 
 const CHANNEL_ID = "companion";
 const SCHEDULED_KEY = "notificationsScheduledOn";
-const TITLE = "Competitive Companion";
+const TITLE = "Companion";
 const BODY = "Your companion has sent you a message…";
 
 const SLOTS = [

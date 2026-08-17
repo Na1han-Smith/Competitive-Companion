@@ -25,7 +25,7 @@ const HOW_TO_USE = [
 const SETTINGS_HINT = Platform.select({
     ios: "In the Health app:\nProfile → Apps → Companion",
     android: "In Health Connect:\nApp permissions → Companion",
-    default: "Allow step access for Competitive Companion in your device's health settings.",
+    default: "Allow step access for Companion in your device's health settings.",
 });
 
 export default function InfoScreen() {
