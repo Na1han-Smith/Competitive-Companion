@@ -20,7 +20,7 @@ import { useSession } from "@/hooks/useSession";
 import { localDate } from "@/health/localDate";
 
 const TYPING_PAUSE_MS = 700;
-const OPENING_REPLIES: [string, string] = ["How are we doing?", "Ready for today?"];
+const OPENING_REPLIES: [string, string] = ["How are you feeling about today?", "I'm getting my steps in today."];
 const SLOT_KEY = "companionSlot";
 const RESULTS_KEY = "companionResults";
 const RESULTS_HOUR = 21;
