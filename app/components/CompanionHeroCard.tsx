@@ -23,6 +23,9 @@ import Animated, {
 import { clamp, appColors } from "@/styles/global";
 import StepChart from "./StepChart";
 
+const MIN_LEAD = 200;
+const MAX_TRAIL = 850;
+
 type Props = {
     image: any;
     companionSteps: number;
@@ -124,9 +127,13 @@ export default function CompanionHeroCard({
     const statusText =
         difference === 0
             ? "You're level with me"
-            : difference > 0
-                ? `You're ${difference.toLocaleString()} steps ahead`
-                : `You're ${Math.abs(difference).toLocaleString()} steps behind`;
+            : difference === -MIN_LEAD
+                ? "You're not far behind!"
+                : difference === MAX_TRAIL
+                    ? "You're well ahead!"
+                    : difference > 0
+                        ? `You're ${difference.toLocaleString()} steps ahead`
+                        : `You're ${Math.abs(difference).toLocaleString()} steps behind`;
 
     const stepRow = (
         <View style={styles.statsContainer}>
