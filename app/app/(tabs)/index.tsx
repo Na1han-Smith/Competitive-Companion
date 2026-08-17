@@ -24,6 +24,7 @@ const OPENING_REPLIES: [string, string] = ["How are we doing?", "Ready for today
 const SLOT_KEY = "companionSlot";
 const RESULTS_KEY = "companionResults";
 const RESULTS_HOUR = 21;
+const READ_KEY = "readMessages";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 function shortDate(iso: string) {
@@ -74,6 +75,34 @@ export default function HomeScreen() {
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [scoresOpen, setScoresOpen] = useState(false);
+    const [readIds, setReadIds] = useState<number[]>([]);
+
+    useEffect(() => {
+        AsyncStorage.getItem(READ_KEY)
+            .then((raw) => {
+                if (raw) setReadIds(JSON.parse(raw));
+            })
+            .catch(() => {});
+    }, []);
+
+    const persistRead = useCallback((next: number[]) => {
+        setReadIds(next);
+        void AsyncStorage.setItem(READ_KEY, JSON.stringify(next.slice(-200)));
+    }, []);
+
+    const markRead = useCallback(
+        (id: number) => {
+            if (readIds.includes(id)) return;
+            persistRead([...readIds, id]);
+        },
+        [readIds, persistRead]
+    );
+
+    const markAllRead = useCallback(() => {
+        const ids = messages.filter((m) => m.sender === "companion").map((m) => m.id);
+        const next = [...new Set([...readIds, ...ids])];
+        if (next.length !== readIds.length) persistRead(next);
+    }, [messages, readIds, persistRead]);
     const [resultsMessage, setResultsMessage] = useState<string | null>(null);
     const resultsMode = new Date().getHours() >= RESULTS_HOUR && !reflectionDone;
 
@@ -191,6 +220,7 @@ export default function HomeScreen() {
         setSending(true);
         setError(null);
         try {
+            markAllRead();
             const r = await sendMessage(participantId, { userReply: text });
             await new Promise((resolve) => setTimeout(resolve, TYPING_PAUSE_MS));
             setMessages((prev) => [...prev, r.companionMessage]);
@@ -242,6 +272,9 @@ export default function HomeScreen() {
                                 time={shortTime(m.createdAt)}
                                 date={shortDate(m.createdAt)}
                                 message={m.text}
+                                unread={!readIds.includes(m.id)}
+                                showTick={!canReply}
+                                onRead={() => markRead(m.id)}
                             />
                         ) : (
                             <MessageBubbleUser
