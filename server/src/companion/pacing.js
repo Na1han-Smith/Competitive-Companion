@@ -9,6 +9,7 @@ const DEFAULT_CONFIG = {
     dayEndMin: RESULT_LOCK_MIN,
     leadPct: 0.05,
     minLead: 200,
+    maxTrail: 850,
     defaultUsual: 8000,
 };
 
@@ -59,13 +60,15 @@ function usualBaseline(priorDailyTotals, cfg = DEFAULT_CONFIG) {
 }
 
 /**
- * min(user + lead, cap). Below their usual the companion sits just ahead; once
- * they pass it the companion is pinned at the cap and the user overtakes.
+ * Below their usual the companion sits just ahead. Once they pass it the companion
+ * is pinned at the cap and the user overtakes, but never by more than maxTrail —
+ * beyond that the companion keeps pace so the lead stays within reach.
  */
 function adaptiveCompanionSteps(userSteps, priorDailyTotals, cfg = DEFAULT_CONFIG) {
     const cap = usualBaseline(priorDailyTotals, cfg);
     const lead = Math.max(cfg.minLead, Math.round(userSteps * cfg.leadPct));
-    return Math.round(Math.min(userSteps + lead, cap));
+    const paced = Math.min(userSteps + lead, cap);
+    return Math.round(Math.max(userSteps - cfg.maxTrail, paced));
 }
 
 function computeCompanion(p, cfg = DEFAULT_CONFIG) {

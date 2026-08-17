@@ -66,7 +66,13 @@ console.log('\nGB/GC — adaptive, capped at usual');
 
     const above = computeCompanion({ group: 'GB', participantId: 'u1', dayNumber: 4, userSteps: 9500, priorDailyTotals: prior, isComplete: true }, cfg);
     ok('an above-usual day beats the companion', 9500 > above.companionSteps);
-    ok('companion is pinned at the cap on a big day', above.companionSteps === 8000);
+    ok('a big day is held to the maximum trail', above.companionSteps === 9500 - cfg.maxTrail);
+
+    const smallOvertake = computeCompanion({ group: 'GB', participantId: 'u1', dayNumber: 4, userSteps: 8300, priorDailyTotals: prior, isComplete: true }, cfg);
+    ok('a small overtake still pins the companion at the cap', smallOvertake.companionSteps === 8000);
+
+    const huge = computeCompanion({ group: 'GB', participantId: 'u1', dayNumber: 4, userSteps: 20000, priorDailyTotals: prior, isComplete: true }, cfg);
+    ok('the user is never more than maxTrail ahead', 20000 - huge.companionSteps === cfg.maxTrail);
 
     const gc = computeCompanion({ group: 'GC', participantId: 'u2', dayNumber: 4, userSteps: 4000, priorDailyTotals: prior, isComplete: true }, cfg);
     const gb = computeCompanion({ group: 'GB', participantId: 'u2', dayNumber: 4, userSteps: 4000, priorDailyTotals: prior, isComplete: true }, cfg);
