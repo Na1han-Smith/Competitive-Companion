@@ -1,15 +1,14 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
     View,
     Text,
-    Image,
-    ImageBackground,
     Modal,
     Pressable,
     ScrollView,
     StyleSheet,
     useWindowDimensions,
 } from "react-native";
+import { Image, ImageBackground } from "expo-image";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
@@ -22,11 +21,13 @@ import Animated, {
     withTiming,
 } from "react-native-reanimated";
 import { clamp, appColors } from "@/styles/global";
+import StepChart from "./StepChart";
 
 type Props = {
     image: any;
     companionSteps: number;
     playerSteps: number;
+    hourlySteps?: number[];
     companionWins?: number;
     playerWins?: number;
     offline?: boolean;
@@ -42,6 +43,7 @@ export default function CompanionHeroCard({
     image,
     companionSteps,
     playerSteps,
+    hourlySteps = [],
     companionWins = 0,
     playerWins = 0,
     offline = false,
@@ -52,6 +54,8 @@ export default function CompanionHeroCard({
     const { width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const styles = useMemo(() => getStyles(width), [width]);
+    const [chartWidth, setChartWidth] = useState(0);
+    const chartHeight = clamp(width * 0.5, 150, 210);
     const bob = useSharedValue(0);
     const sway = useSharedValue(0);
     const pop = useSharedValue(0);
@@ -127,9 +131,18 @@ export default function CompanionHeroCard({
         <>
             <View style={styles.card}>
                 <View style={offline ? styles.dimmed : undefined}>
-                    <Animated.View style={[styles.stage, idle]}>
-                        <Image source={image} style={styles.image} />
-                    </Animated.View>
+                    <View style={styles.stageWrap}>
+                        <Animated.View style={[styles.stage, idle]}>
+                            <Image
+                                source={image}
+                                style={styles.image}
+                                contentFit="contain"
+                                cachePolicy="memory-disk"
+                                priority="high"
+                                transition={0}
+                            />
+                        </Animated.View>
+                    </View>
 
                     <View style={styles.buttonTray}>
                         <Animated.View style={breathe}>
@@ -171,7 +184,10 @@ export default function CompanionHeroCard({
             >
                 <ImageBackground
                     source={require("../assets/images/appBackground.png")}
-                    resizeMode="cover"
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                    priority="high"
+                    transition={0}
                     style={styles.overlay}
                 >
                     <View
@@ -189,9 +205,35 @@ export default function CompanionHeroCard({
                                 showsVerticalScrollIndicator={false}
                                 bounces={false}
                             >
-                                <Animated.View style={[styles.stage, idleExpanded]}>
-                                    <Image source={image} style={styles.expandedImage} />
-                                </Animated.View>
+                                <View style={styles.stageWrap}>
+                                    <Animated.View style={[styles.stage, idleExpanded]}>
+                                        <Image
+                                            source={image}
+                                            style={styles.expandedImage}
+                                            contentFit="contain"
+                                            cachePolicy="memory-disk"
+                                            priority="high"
+                                            transition={0}
+                                        />
+                                    </Animated.View>
+                                </View>
+
+                                <View style={styles.winningsPlate}>
+                                    <Text style={styles.winningsTitle}>Winnings</Text>
+                                    <View style={styles.winningsRow}>
+                                        <View style={styles.winBlock}>
+                                            <Text style={styles.winNumber}>{companionWins}</Text>
+                                            <Text style={styles.winLabel}>Companion</Text>
+                                        </View>
+
+                                        <Text style={styles.winVs}>vs</Text>
+
+                                        <View style={styles.winBlock}>
+                                            <Text style={styles.winNumber}>{playerWins}</Text>
+                                            <Text style={styles.winLabel}>You</Text>
+                                        </View>
+                                    </View>
+                                </View>
 
                                 <Text style={styles.sectionHeading}>Today&apos;s steps</Text>
                                 {stepRow}
@@ -200,21 +242,30 @@ export default function CompanionHeroCard({
                                     <Text style={styles.statusText}>{statusText}</Text>
                                 </View>
 
-                                <Text style={styles.sectionHeading}>Winnings</Text>
-                                <View style={styles.winningsPlate}>
-                                    <View style={styles.winBlock}>
-                                        <Text style={styles.winLabel}>Companion</Text>
-                                        <Text style={styles.winNumber}>{companionWins}</Text>
-                                    </View>
-
-                                    <Text style={styles.winVs}>vs</Text>
-
-                                    <View style={styles.winBlock}>
-                                        <Text style={styles.winLabel}>You</Text>
-                                        <Text style={styles.winNumber}>{playerWins}</Text>
-                                    </View>
-                                </View>
-                                <Text style={styles.winFootnote}>Days won so far</Text>
+                                {hourlySteps.length > 0 ? (
+                                    <>
+                                        <View
+                                            style={styles.chartWrap}
+                                            onLayout={(e) =>
+                                                setChartWidth(e.nativeEvent.layout.width)
+                                            }
+                                        >
+                                            {chartWidth > 0 ? (
+                                                <StepChart
+                                                    width={chartWidth}
+                                                    height={chartHeight}
+                                                    hourly={hourlySteps}
+                                                    playerSteps={playerSteps}
+                                                    companionSteps={companionSteps}
+                                                />
+                                            ) : null}
+                                        </View>
+                                        <View style={styles.legend}>
+                                            <Text style={styles.legendCompanion}>● Companion</Text>
+                                            <Text style={styles.legendPlayer}>● You</Text>
+                                        </View>
+                                    </>
+                                ) : null}
                             </ScrollView>
 
                             <View style={styles.hideTray}>
@@ -228,7 +279,7 @@ export default function CompanionHeroCard({
                                     ]}
                                 >
                                     <MaterialIcons
-                                        name="keyboard-arrow-down"
+                                        name="keyboard-arrow-up"
                                         size={clamp(width * 0.06, 20, 26)}
                                         color="#ffe9a8"
                                     />
@@ -254,14 +305,18 @@ const getStyles = (screenWidth: number) => {
             borderColor: appColors.companionSecondary,
         },
 
+        stageWrap: {
+            paddingTop: clamp(screenWidth * 0.028, 9, 15),
+            backgroundColor: "#f5d7a1",
+        },
+
         stage: {
             transformOrigin: "bottom center",
         },
 
         image: {
             width: "100%",
-            height: clamp(screenWidth * 0.52, 150, 260),
-            resizeMode: "contain",
+            height: clamp(screenWidth * 0.38, 112, 190),
             backgroundColor: "#f5d7a1",
         },
 
@@ -269,8 +324,8 @@ const getStyles = (screenWidth: number) => {
 
         buttonTray: {
             paddingHorizontal: clamp(screenWidth * 0.04, 12, 20),
-            paddingTop: clamp(screenWidth * 0.01, 4, 8),
-            paddingBottom: clamp(screenWidth * 0.035, 12, 18),
+            paddingTop: 0,
+            paddingBottom: clamp(screenWidth * 0.025, 9, 14),
             backgroundColor: "#e6c48f",
         },
 
@@ -333,8 +388,7 @@ const getStyles = (screenWidth: number) => {
 
         expandedImage: {
             width: "100%",
-            height: clamp(screenWidth * 0.46, 130, 230),
-            resizeMode: "contain",
+            height: clamp(screenWidth * 0.36, 110, 180),
             backgroundColor: "#f5d7a1",
         },
 
@@ -390,27 +444,67 @@ const getStyles = (screenWidth: number) => {
             fontWeight: "600",
         },
 
-        winningsPlate: {
+        chartWrap: {
+            width: "100%",
+            marginTop: clamp(screenWidth * 0.035, 12, 18),
+            paddingHorizontal: clamp(screenWidth * 0.02, 6, 12),
+        },
+
+        legend: {
             flexDirection: "row",
-            alignItems: "center",
             justifyContent: "center",
-            alignSelf: "center",
-            gap: clamp(screenWidth * 0.05, 16, 28),
+            gap: clamp(screenWidth * 0.05, 16, 26),
+            marginTop: clamp(screenWidth * 0.01, 4, 8),
+        },
+
+        legendCompanion: {
+            color: appColors.companionPrimary,
+            fontWeight: "700",
+            fontSize: clamp(screenWidth * 0.032, 11, 14),
+        },
+
+        legendPlayer: {
+            color: appColors.playerPrimary,
+            fontWeight: "700",
+            fontSize: clamp(screenWidth * 0.032, 11, 14),
+        },
+
+        winningsPlate: {
+            alignSelf: "stretch",
+            marginTop: clamp(screenWidth * 0.025, 8, 14),
+            marginHorizontal: clamp(screenWidth * 0.06, 20, 38),
             backgroundColor: "rgba(58,20,4,0.62)",
             borderRadius: clamp(screenWidth * 0.05, 16, 24),
             borderWidth: 2,
             borderColor: "#f2c14e",
-            paddingHorizontal: clamp(screenWidth * 0.06, 20, 34),
-            paddingVertical: clamp(screenWidth * 0.02, 8, 14),
+            paddingHorizontal: clamp(screenWidth * 0.03, 10, 18),
+            paddingTop: clamp(screenWidth * 0.012, 4, 8),
+            paddingBottom: clamp(screenWidth * 0.02, 8, 13),
+        },
+
+        winningsTitle: {
+            textAlign: "center",
+            fontSize: clamp(screenWidth * 0.03, 10, 13),
+            letterSpacing: 3,
+            textTransform: "uppercase",
+            fontWeight: "800",
+            color: "#ffe9a8",
+        },
+
+        winningsRow: {
+            flexDirection: "row",
+            alignItems: "center",
         },
 
         winBlock: {
+            flex: 1,
             alignItems: "center",
         },
 
         winLabel: {
-            fontSize: clamp(screenWidth * 0.03, 10, 13),
-            letterSpacing: 2,
+            marginTop: -2,
+            fontSize: clamp(screenWidth * 0.026, 9, 12),
+            letterSpacing: 1,
             fontWeight: "700",
             color: "#ffe9a8",
         },
@@ -426,18 +520,13 @@ const getStyles = (screenWidth: number) => {
         },
 
         winVs: {
-            fontSize: clamp(screenWidth * 0.04, 14, 19),
-            fontWeight: "800",
+            width: clamp(screenWidth * 0.16, 52, 74),
+            textAlign: "center",
+            fontSize: clamp(screenWidth * 0.075, 26, 38),
+            fontWeight: "900",
             letterSpacing: 1,
             color: "#ffe9a8",
             includeFontPadding: false,
-        },
-
-        winFootnote: {
-            marginTop: clamp(screenWidth * 0.02, 6, 10),
-            textAlign: "center",
-            fontSize: clamp(screenWidth * 0.032, 11, 14),
-            color: "#8a6031",
         },
 
         hideTray: {

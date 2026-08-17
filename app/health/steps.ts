@@ -19,4 +19,8 @@ export async function getDailySteps(days: number): Promise<DailySteps[]> {
     return [];
 }
 
+export async function getHourlySteps(): Promise<number[]> {
+    return [];
+}
+
 export async function openStepSettings(): Promise<void> {}

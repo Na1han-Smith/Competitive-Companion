@@ -111,7 +111,7 @@ export default function InfoScreen() {
                 )}
 
                 <View style={styles.card}>
-                    <Text style={styles.heading}>Using The App:</Text>
+                    <Text style={styles.heading}>Using The App</Text>
                     {bullets.map((line) => (
                         <View key={line} style={styles.bulletRow}>
                             <Text style={styles.bullet}>{"•"}</Text>

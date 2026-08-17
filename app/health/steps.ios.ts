@@ -65,6 +65,32 @@ export async function getDailySteps(days: number): Promise<DailySteps[]> {
     return [...totals].map(([date, steps]) => ({ date, steps: Math.round(steps) }));
 }
 
+export async function getHourlySteps(): Promise<number[]> {
+    const hk = healthKit();
+    if (typeof hk?.getDailyStepCountSamples !== "function") return [];
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const buckets = await new Promise<HealthValue[]>((resolve, reject) =>
+        hk.getDailyStepCountSamples(
+            {
+                startDate: start.toISOString(),
+                endDate: new Date().toISOString(),
+                period: 60,
+                ascending: true,
+            },
+            (err: unknown, results: HealthValue[]) =>
+                err ? reject(new Error(String(err))) : resolve(results ?? [])
+        )
+    );
+    const hours = new Array(24).fill(0);
+    const today = localDate(start);
+    for (const b of buckets) {
+        const d = new Date(b.startDate);
+        if (localDate(d) === today) hours[d.getHours()] += b.value;
+    }
+    return hours.map((v) => Math.round(v));
+}
+
 /** Health permissions live in the Health app on iOS, not in the app's own settings page. */
 export async function openStepSettings() {
     try {

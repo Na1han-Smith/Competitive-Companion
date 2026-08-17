@@ -1,5 +1,6 @@
 import { Linking } from "react-native";
 import {
+    aggregateGroupByDuration,
     aggregateGroupByPeriod,
     getSdkStatus,
     initialize,
@@ -41,6 +42,29 @@ export async function getDailySteps(days: number): Promise<DailySteps[]> {
         date: localDate(new Date(g.startTime)),
         steps: Math.round(g.result.COUNT_TOTAL ?? 0),
     }));
+}
+
+export async function getHourlySteps(): Promise<number[]> {
+    if (!(await isStepsAvailable())) return [];
+    await initialize();
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const groups = await aggregateGroupByDuration({
+        recordType: "Steps",
+        timeRangeFilter: {
+            operator: "between",
+            startTime: start.toISOString(),
+            endTime: new Date().toISOString(),
+        },
+        timeRangeSlicer: { duration: "HOURS", length: 1 },
+    });
+    const hours = new Array(24).fill(0);
+    const today = localDate(start);
+    for (const g of groups) {
+        const d = new Date(g.startTime);
+        if (localDate(d) === today) hours[d.getHours()] += g.result.COUNT_TOTAL ?? 0;
+    }
+    return hours.map((v) => Math.round(v));
 }
 
 /** Step permissions live in Health Connect on Android, not in the app's own settings page. */

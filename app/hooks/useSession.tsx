@@ -10,7 +10,7 @@ import {
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getHealth, isUnreachable, sync, type DayRow, type Wins } from "@/api";
-import { getDailySteps, requestStepPermission } from "@/health/steps";
+import { getDailySteps, getHourlySteps, requestStepPermission } from "@/health/steps";
 import { localDate } from "@/health/localDate";
 import { ensureNotificationsScheduled } from "@/notifications";
 
@@ -30,6 +30,7 @@ type Session = {
     enrolment: Enrolment | null;
     setEnrolment: (e: Enrolment | null) => void;
     todaySteps: number;
+    hourlySteps: number[];
     today: DayRow | null;
     days: DayRow[];
     wins: Wins;
@@ -48,6 +49,7 @@ const SessionContext = createContext<Session>({
     enrolment: null,
     setEnrolment: () => {},
     todaySteps: 0,
+    hourlySteps: [],
     today: null,
     days: [],
     wins: { player: 0, companion: 0 },
@@ -84,6 +86,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const [todaySteps, setTodaySteps] = useState(0);
+    const [hourlySteps, setHourlySteps] = useState<number[]>([]);
     const [today, setToday] = useState<DayRow | null>(null);
     const [days, setDays] = useState<DayRow[]>([]);
     const [wins, setWins] = useState<Wins>({ player: 0, companion: 0 });
@@ -102,6 +105,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 const read = await getDailySteps(enrolment.studyDays);
                 const now = localDate(new Date());
                 setTodaySteps(read.find((d) => d.date === now)?.steps ?? 0);
+                setHourlySteps(await getHourlySteps().catch(() => []));
                 const last = lastStudyDate(enrolment.startDate, enrolment.studyDays);
                 const inWindow = read.filter(
                     (d) => d.date >= enrolment.startDate && d.date <= last && d.date <= now
@@ -199,6 +203,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 enrolment,
                 setEnrolment,
                 todaySteps,
+                hourlySteps,
                 today,
                 days,
                 wins,

@@ -56,6 +56,7 @@ export default function HomeScreen() {
         participantId,
         group,
         todaySteps,
+        hourlySteps,
         today,
         wins,
         stepsError,
@@ -178,6 +179,7 @@ export default function HomeScreen() {
                         image={require("../../assets/images/companion.png")}
                         companionSteps={today?.companion_steps ?? 0}
                         playerSteps={todaySteps}
+                        hourlySteps={hourlySteps}
                         companionWins={wins.companion}
                         playerWins={wins.player}
                         offline={!online}
