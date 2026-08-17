@@ -32,19 +32,10 @@ export default function TabLayout() {
             }}
         >
             <Tabs.Screen
-                name="history"
-                options={{
-                    tabBarIcon: ({ color }) => (
-                        <Entypo name="area-graph" size={28} color={color} />
-                    ),
-                }}
-            />
-
-            <Tabs.Screen
                 name="index"
                 options={{
                     tabBarIcon: ({ color }) => (
-                        <Ionicons name="footsteps" size={28} color={color} />
+                        <Ionicons name="home" size={28} color={color} />
                     ),
                 }}
             />
@@ -54,6 +45,15 @@ export default function TabLayout() {
                 options={{
                     tabBarIcon: ({ color }) => (
                         <Ionicons name="journal" size={28} color={color} />
+                    ),
+                }}
+            />
+
+            <Tabs.Screen
+                name="history"
+                options={{
+                    tabBarIcon: ({ color }) => (
+                        <Entypo name="area-graph" size={28} color={color} />
                     ),
                 }}
             />
