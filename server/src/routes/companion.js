@@ -30,6 +30,13 @@ function slotFor(nowMin) {
 
 const FINAL_SLOTS = new Set(['evening', 'results']);
 
+function recentDays(participantId, today) {
+    return db
+        .getDayLog(participantId)
+        .filter((r) => r.date_local < today && r.user_steps > 0)
+        .slice(-3);
+}
+
 function resultFor(row) {
     const user = row?.user_steps ?? 0;
     const companion = row?.companion_steps ?? 0;
@@ -84,6 +91,7 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
         userSteps: row?.user_steps ?? 0,
         companionSteps: row?.companion_steps ?? 0,
         result: FINAL_SLOTS.has(slot) ? resultFor(row) : null,
+        recentDays: recentDays(p.id, today),
         history,
         userReply,
     });
