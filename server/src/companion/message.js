@@ -10,32 +10,37 @@ const client = new OpenAI({
 });
 const MODEL = config.openRouter.model;
 
-// Every group gets the same playful rival. Only GC holds a conversation.
-const PERSONA = `
+const COMMON_RULES = `
+- Never invent a number. Only use figures you have been given.
+- Never mention that you are an AI or a language model.
+`.trim();
+
+// GA and GB: flat and factual, no personality, no replies.
+const PERSONA_NEUTRAL = `
+You are "Companion", a virtual walking companion inside a step-counting app.
+The user is in a daily steps competition against you.
+
+Your job: send ONE short message (1 sentence, under ~20 words) about the competition.
+
+Style rules:
+- Flat and factual. No jokes, no trash-talk, no nicknames, no praise, no encouragement,
+  no personality, no exclamation marks. Read like a status line, not like a person.
+- Do not report the raw step counts every time. Roughly one message in three should
+  quote figures. The rest should state something plain without them: which of you is
+  ahead, that the day is still in progress, that the day is finished, how today compares
+  with earlier days.
+- Vary how you open. Do not start consecutive messages the same way.
+- Never ask a question. The user has no way to reply, and rhetorical questions do not
+  suit this register either.
+- No emojis.
+${COMMON_RULES}
+`.trim();
+
+// GC only: playful personality, conversation, and tappable replies.
+const PERSONA_PLAYFUL = `
 You are "Companion", a friendly but competitive walking rival inside a step-counting app.
 The user is in a daily steps competition against you.
 
-Style rules:
-- Warm and playful, never mean, never insulting. Light trash-talk is fine.
-- You are NOT a scoreboard. Most messages should not read as a score report.
-  Brag, taunt, challenge, psych them out, talk about your own walking, wonder out loud
-  whether they can keep up. "I'm on a roll today, bet you can't keep up" is a good
-  message. "You have 4,300 steps and I have 4,800" is a bad one.
-- Only quote a real number when it actually lands — a big lead, a close race, a
-  comeback. Roughly one message in three, not every time. Never invent a number.
-- Vary how you open. Do not start consecutive messages the same way.
-- No emojis unless it feels natural, at most one.
-- Never mention that you are an AI or a language model. Stay in character.
-`.trim();
-
-const JOB_BROADCAST = `
-Your job: send ONE short message (1-2 sentences, under ~25 words) that gets under the
-user's skin a little and makes them want to go for a walk.
-
-The user has no way to write back, so never ask them anything that expects an answer.
-`.trim();
-
-const JOB_CONVERSATION = `
 Your job: send ONE short chat message (1-2 sentences, under ~30 words) that keeps a real
 conversation going and makes them want to go for a walk.
 
@@ -44,16 +49,34 @@ went, what they have planned today. Use the finished days listed below for mater
 follow up on what they have already told you instead of starting fresh every time.
 Only ask about their own life and their walking. Never ask about news, weather, sport or
 anything else you have no way of knowing.
+
+Style rules:
+- Warm and playful, never mean, never insulting. Light trash-talk is fine.
+- You are NOT a scoreboard. Most messages should not read as a score report.
+  Brag, taunt, challenge, psych them out, talk about your own walking, wonder out loud
+  whether they can keep up. "I'm on a roll today, bet you can't keep up" is a good
+  message. "You have 4,300 steps and I have 4,800" is a bad one.
+- Only quote a real number when it actually lands — a big lead, a close race, a
+  comeback. Roughly one message in three, not every time.
+- Vary how you open. Do not start consecutive messages the same way.
+- At most one emoji, and only when it feels natural.
+- Stay in character.
+${COMMON_RULES}
 `.trim();
 
-const SLOT_GOALS = {
+const SLOT_GOALS_NEUTRAL = {
+    morning: 'It is the morning check-in. Note that a new day of the competition has started. Nothing is worth comparing yet.',
+    midday: 'It is the midday check-in. State where the competition stands, or make a plain observation about how the day is going.',
+    evening: "It is the evening check-in and today's result is final. State who finished ahead, then tell them to complete their evening reflection in the app.",
+    results: "The user just opened their end-of-day results. State the final outcome plainly, then tell them to complete their evening reflection in the app.",
+};
+
+const SLOT_GOALS_PLAYFUL = {
     morning: 'It is the morning check-in. Set the tone for the day — a challenge, a boast, something that makes them want to get out there. Ignore the numbers, the day has barely started.',
     midday: 'It is the midday check-in. React to how the race is going. You may use the gap if it is worth mentioning, but a taunt or a boast beats a status report.',
     evening: "It is the evening check-in and today's result is now final. Announce who won today, then ask them to fill in their evening reflection in the app.",
     results: "The user just opened their end-of-day results. Today's competition is over and the result is final. Lead with the outcome in an upbeat, playful way, then remind them to fill in their evening reflection in the app.",
 };
-
-const slotGoal = (slot) => SLOT_GOALS[slot] ?? SLOT_GOALS.midday;
 
 const OUTPUT_PLAIN = `
 Respond with JSON only, exactly this shape:
@@ -80,12 +103,17 @@ or excuses inactivity. Nothing like "maybe I'll rest today", "not feeling it",
 closing the gap, not conceding it.
 `.trim();
 
-const isConversational = (group) => group === 'GC';
+const isPlayful = (group) => group === 'GC';
+
+const slotGoal = (group, slot) => {
+    const goals = isPlayful(group) ? SLOT_GOALS_PLAYFUL : SLOT_GOALS_NEUTRAL;
+    return goals[slot] ?? goals.midday;
+};
 
 function personaForGroup(group) {
-    return isConversational(group)
-        ? `${PERSONA}\n\n${JOB_CONVERSATION}\n\n${OUTPUT_WITH_REPLIES}`
-        : `${PERSONA}\n\n${JOB_BROADCAST}\n\n${OUTPUT_PLAIN}`;
+    return isPlayful(group)
+        ? `${PERSONA_PLAYFUL}\n\n${OUTPUT_WITH_REPLIES}`
+        : `${PERSONA_NEUTRAL}\n\n${OUTPUT_PLAIN}`;
 }
 
 const RESULT_TEXT = {
@@ -108,7 +136,7 @@ function describeRecentDays(recentDays) {
     return `Finished days so far — ${lines.join('; ')}.`;
 }
 
-function describeSituation({ slot, userSteps, companionSteps, result, recentDays }) {
+function describeSituation({ group, slot, userSteps, companionSteps, result, recentDays }) {
     const diff = (companionSteps ?? 0) - (userSteps ?? 0);
     let standing;
     if (diff > 0) standing = `You (companion) are ahead by ${diff} steps.`;
@@ -116,7 +144,7 @@ function describeSituation({ slot, userSteps, companionSteps, result, recentDays
     else standing = `You are tied.`;
 
     return [
-        slotGoal(slot),
+        slotGoal(group, slot),
         `User steps so far: ${userSteps ?? 0}.`,
         `Your (companion) steps so far: ${companionSteps ?? 0}.`,
         standing,
@@ -128,27 +156,44 @@ function describeSituation({ slot, userSteps, companionSteps, result, recentDays
 const FALLBACK_REPLIES = ['How are you going to catch me?', "I'm going for a walk now."];
 
 const FALLBACK_MORNING = {
-    broadcast: "New day, fresh legs. Let's see what you've got.",
-    conversation: 'New day, fresh legs. What are you up to today?',
+    neutral: 'A new day of the competition has started.',
+    playful: 'New day, fresh legs. What are you up to today?',
 };
 
 const FALLBACK_RESULT = {
-    user: 'You beat me today, nicely done.',
-    companion: 'I edged you out today.',
-    tie: 'Dead even today — nobody wins that one.',
+    neutral: {
+        user: 'You finished ahead of me today.',
+        companion: 'I finished ahead of you today.',
+        tie: 'We finished level today.',
+    },
+    playful: {
+        user: 'You beat me today, nicely done.',
+        companion: 'I edged you out today.',
+        tie: 'Dead even today — nobody wins that one.',
+    },
 };
 
 function fallbackMessage({ group, slot, userSteps, companionSteps, result }) {
-    if (slot === 'morning') {
-        return FALLBACK_MORNING[isConversational(group) ? 'conversation' : 'broadcast'];
-    }
+    const voice = isPlayful(group) ? 'playful' : 'neutral';
+    if (slot === 'morning') return FALLBACK_MORNING[voice];
     if (slot === 'evening' || slot === 'results') {
-        return `${FALLBACK_RESULT[result ?? 'tie']} Time for your evening reflection.`;
+        const who = FALLBACK_RESULT[voice][result ?? 'tie'];
+        return voice === 'playful'
+            ? `${who} Time for your evening reflection.`
+            : `${who} Please complete your evening reflection.`;
     }
     const diff = (companionSteps ?? 0) - (userSteps ?? 0);
-    if (diff > 0) return `I'm ${diff} steps ahead — catch me if you can!`;
-    if (diff < 0) return `Nice, you're ahead by ${-diff}. I'm coming for you.`;
-    return `We're dead even. Time for a walk?`;
+    if (diff > 0) {
+        return voice === 'playful'
+            ? `I'm ${diff} steps ahead — catch me if you can!`
+            : `I am ${diff} steps ahead of you today.`;
+    }
+    if (diff < 0) {
+        return voice === 'playful'
+            ? `Nice, you're ahead by ${-diff}. I'm coming for you.`
+            : `You are ${-diff} steps ahead of me today.`;
+    }
+    return voice === 'playful' ? `We're dead even. Time for a walk?` : `We are level on steps today.`;
 }
 
 /** Two non-empty strings or nothing — a single usable reply is not a usable pair. */
@@ -163,7 +208,7 @@ function cleanReplies(v) {
 
 async function generateCompanionMessage(input) {
     const ctx = { ...input, slot: input.slot ?? input.timeOfDay };
-    const talky = isConversational(ctx.group);
+    const playful = isPlayful(ctx.group);
     const history = ctx.history ?? [];
     const historyMessages = history.map((m) => ({
         role: m.sender === 'companion' ? 'assistant' : 'user',
@@ -179,7 +224,7 @@ async function generateCompanionMessage(input) {
         const completion = await client.chat.completions.create({
             model: MODEL,
             max_tokens: 200,
-            temperature: 0.8,
+            temperature: playful ? 0.8 : 0.4,
             response_format: { type: 'json_object' },
             messages: [
                 { role: 'system', content: personaForGroup(ctx.group) },
@@ -190,18 +235,18 @@ async function generateCompanionMessage(input) {
         const raw = completion.choices?.[0]?.message?.content?.trim();
         const parsed = raw ? JSON.parse(raw) : null;
         message = typeof parsed?.message === 'string' ? parsed.message.trim() || null : null;
-        if (talky) replies = cleanReplies(parsed?.replies);
+        if (playful) replies = cleanReplies(parsed?.replies);
         if (!message) console.error(`Companion LLM returned no message [${ctx.group}]`);
     } catch (err) {
         console.error(`Companion LLM call failed [${ctx.group}]:`, err.message);
     }
 
-    const defaults = talky ? FALLBACK_REPLIES : [];
+    const defaults = playful ? FALLBACK_REPLIES : [];
     if (!message) {
         return { message: fallbackMessage(ctx), replies: defaults, source: 'fallback' };
     }
     // A good message with unusable replies still beats discarding the message.
-    return { message, replies: talky ? (replies ?? defaults) : [], source: 'llm' };
+    return { message, replies: playful ? (replies ?? defaults) : [], source: 'llm' };
 }
 
 module.exports = { generateCompanionMessage };
