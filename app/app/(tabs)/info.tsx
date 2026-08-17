@@ -14,6 +14,7 @@ import { appColors } from "@/styles/global";
 import { enroll } from "@/api";
 import { useSession } from "@/hooks/useSession";
 import { openStepSettings } from "@/health/steps";
+import { openNotificationSettings } from "@/notifications";
 
 const HOW_TO_USE = [
     "Rack up steps and leave your companion in the dust",
@@ -22,8 +23,8 @@ const HOW_TO_USE = [
 ];
 
 const SETTINGS_HINT = Platform.select({
-    ios: "In the Health app:\nProfile → Apps → Competitive Companion",
-    android: "In Health Connect:\nApp permissions → Competitive Companion",
+    ios: "In the Health app:\nProfile → Apps → Companion",
+    android: "In Health Connect:\nApp permissions → Companion",
     default: "Allow step access for Competitive Companion in your device's health settings.",
 });
 
@@ -99,11 +100,11 @@ export default function InfoScreen() {
                 ) : (
                     <View style={styles.card}>
                         <Text style={styles.enrolled}>
-                            ✓ You are successfully enrolled in{" "}
+                            ✓ You&#39;re in: {" "}
                             <Text style={styles.enrolledValue}>Group {group!.slice(1)}</Text>
                         </Text>
                         <Text style={styles.enrolled}>
-                            ✓ Your nickname is{" "}
+                            ✓ Nickname: {" "}
                             <Text style={styles.enrolledValue}>{enrolment!.nickname}</Text>
                         </Text>
                     </View>
@@ -138,6 +139,20 @@ export default function InfoScreen() {
 
                     <Text style={styles.note}>{SETTINGS_HINT}</Text>
                     {stepsError ? <Text style={styles.error}>{stepsError}</Text> : null}
+                </View>
+
+                <View style={styles.card}>
+                    <Text style={styles.heading}>Notifications</Text>
+                    <Text style={styles.bulletText}>
+                        Companion would like to send you notifications.
+                    </Text>
+
+                    <TouchableOpacity
+                        style={styles.button}
+                        onPress={() => void openNotificationSettings()}
+                    >
+                        <Text style={styles.buttonText}>Notification settings</Text>
+                    </TouchableOpacity>
                 </View>
             </ScrollView>
     );
@@ -198,7 +213,7 @@ const styles = StyleSheet.create({
     },
 
     enrolledValue: {
-        color: "#5c3a16",
+        color: "#8f5f2c",
     },
 
     heading: {

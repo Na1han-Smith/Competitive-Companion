@@ -1,4 +1,4 @@
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { localDate } from "@/health/localDate";
@@ -68,6 +68,12 @@ export async function scheduleCompanionNotifications(startDate: string, studyDay
             });
         }
     }
+}
+
+export async function openNotificationSettings() {
+    try {
+        await Linking.openSettings();
+    } catch {}
 }
 
 export async function ensureNotificationsScheduled(startDate: string, studyDays: number) {
