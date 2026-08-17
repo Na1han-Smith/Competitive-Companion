@@ -45,6 +45,7 @@ const SLOT_GOALS = {
     morning: 'It is the morning check-in. Say something fun and energising to get them moving today. Numbers barely matter yet.',
     midday: 'It is the midday check-in. Comment on how their day is going so far and on the step difference between the two of you.',
     evening: "It is the evening check-in and today's result is now final. Announce who won today, then ask them to fill in their evening reflection in the app.",
+    results: "The user just opened their end-of-day results. Today's competition is over and the result is final. Lead with the outcome in an upbeat, playful way, then remind them to fill in their evening reflection in the app.",
 };
 
 const slotGoal = (slot) => SLOT_GOALS[slot] ?? SLOT_GOALS.midday;
@@ -124,7 +125,7 @@ function fallbackMessage({ group, slot, userSteps, companionSteps, result }) {
             ? 'New day, fresh legs. Reckon you can stay ahead of me?'
             : 'A new day of steps has started.';
     }
-    if (slot === 'evening') {
+    if (slot === 'evening' || slot === 'results') {
         const who = FALLBACK_RESULT[playful ? 'playful' : 'neutral'][result ?? 'tie'];
         return `${who} Time for your evening reflection.`;
     }
@@ -152,7 +153,8 @@ function cleanReplies(v) {
     return out.length === 2 ? out : null;
 }
 
-async function generateCompanionMessage(ctx) {
+async function generateCompanionMessage(input) {
+    const ctx = { ...input, slot: input.slot ?? input.timeOfDay };
     const playful = isPlayful(ctx.group);
     const history = ctx.history ?? [];
     const historyMessages = history.map((m) => ({

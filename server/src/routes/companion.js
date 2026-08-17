@@ -28,6 +28,8 @@ function slotFor(nowMin) {
     return 'evening';
 }
 
+const FINAL_SLOTS = new Set(['evening', 'results']);
+
 function resultFor(row) {
     const user = row?.user_steps ?? 0;
     const companion = row?.companion_steps ?? 0;
@@ -51,12 +53,12 @@ router.post('/companion/history', requireParticipant, (req, res) => {
 });
 
 /**
- * Body: { participantId, userReply? }
+ * Body: { participantId, userReply?, results? }
  * Steps, group, history and the time slot all come from the server, not the client.
  */
 router.post('/companion/message', requireParticipant, asyncRoute(async (req, res) => {
     const p = req.participant;
-    const { userReply } = req.body ?? {};
+    const { userReply, results } = req.body ?? {};
     // Replying to the companion is a GC-only feature.
     if (userReply && p.study_group !== 'GC') {
         return res.status(403).json({ error: 'replies are not enabled for this group' });
@@ -66,7 +68,8 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
         return res.status(429).json({ error: 'daily message limit reached' });
     }
     const row = db.getDay(p.id, today);
-    const slot = slotFor(sd.minutesNowLocal());
+    const nowMin = sd.minutesNowLocal();
+    const slot = results && nowMin >= RESULT_LOCK_MIN ? 'results' : slotFor(nowMin);
     const history = db
         .recentMessages(p.id, 10)
         .map((m) => ({ sender: m.role, text: m.content }));
@@ -80,7 +83,7 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
         slot,
         userSteps: row?.user_steps ?? 0,
         companionSteps: row?.companion_steps ?? 0,
-        result: slot === 'evening' ? resultFor(row) : null,
+        result: FINAL_SLOTS.has(slot) ? resultFor(row) : null,
         history,
         userReply,
     });
