@@ -4,7 +4,7 @@ import { appColors } from "@/styles/global";
 const START_HOUR = 9;
 const END_HOUR = 21;
 const ACTIVE_START = 7;
-const ACTIVE_END = 23;
+const ACTIVE_END = 21;
 
 type Props = {
     width: number;

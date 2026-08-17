@@ -108,7 +108,7 @@ export type CompanionMessageResponse = {
 
 export function sendMessage(
     participantId: string,
-    opts: { userReply?: string } = {}
+    opts: { userReply?: string; results?: boolean } = {}
 ) {
     return post<CompanionMessageResponse>(
         "/companion/message",

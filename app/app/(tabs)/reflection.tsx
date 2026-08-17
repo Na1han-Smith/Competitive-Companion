@@ -55,7 +55,7 @@ export default function ReflectionScreen() {
     const { width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const styles = getStyles(width);
-    const { participantId } = useSession();
+    const { participantId, setReflectionDone } = useSession();
 
     const [scaleAnswers, setScaleAnswers] = useState<Record<string, number>>({});
     const [d7, setD7] = useState<string | null>(null);
@@ -84,9 +84,10 @@ export default function ReflectionScreen() {
                 setD8(typeof x.d8 === "string" ? JSON.parse(x.d8 || "[]") : (x.d8 ?? []));
                 setD9(x.d9 ?? "");
                 setSubmitted(true);
+                setReflectionDone(true);
             })
             .catch(() => {});
-    }, [participantId]);
+    }, [participantId, setReflectionDone]);
 
     async function onSubmit() {
         if (saving) return;
@@ -118,6 +119,7 @@ export default function ReflectionScreen() {
                 d9: d9.trim() || null,
             });
             setSubmitted(true);
+            setReflectionDone(true);
         } catch (e: any) {
             setError(e?.message ?? "Could not save your reflection.");
         } finally {

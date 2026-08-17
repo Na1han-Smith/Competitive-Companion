@@ -37,6 +37,10 @@ type Props = {
     onOpen?: () => void;
     /** Fired when the participant taps "Hide" or backs out. */
     onClose?: () => void;
+    resultsMode?: boolean;
+    resultsMessage?: string | null;
+    onDismissResults?: () => void;
+    onReflection?: () => void;
 };
 
 export default function CompanionHeroCard({
@@ -50,6 +54,10 @@ export default function CompanionHeroCard({
     expanded = false,
     onOpen,
     onClose,
+    resultsMode = false,
+    resultsMessage = null,
+    onDismissResults,
+    onReflection,
 }: Props) {
     const { width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
@@ -98,6 +106,19 @@ export default function CompanionHeroCard({
     const breathe = useAnimatedStyle(() => ({
         transform: [{ scale: 1 + 0.025 * pulse.value }],
     }));
+
+    const outcome =
+        playerSteps > companionSteps
+            ? "won"
+            : playerSteps < companionSteps
+                ? "lost"
+                : "tie";
+    const resultTitle =
+        outcome === "won"
+            ? "You Won!!!"
+            : outcome === "lost"
+                ? "Companion Beat You!"
+                : "Dead Even!";
 
     const difference = playerSteps - companionSteps;
     const statusText =
@@ -153,15 +174,26 @@ export default function CompanionHeroCard({
                                 accessibilityLabel="Check scores"
                                 style={({ pressed }) => [
                                     styles.goldButton,
-                                    pressed && styles.goldButtonPressed,
+                                    resultsMode && styles.greenButton,
+                                    pressed &&
+                                        (resultsMode
+                                            ? styles.greenButtonPressed
+                                            : styles.goldButtonPressed),
                                 ]}
                             >
                                 <MaterialIcons
-                                    name="emoji-events"
+                                    name={resultsMode ? "celebration" : "emoji-events"}
                                     size={clamp(width * 0.062, 20, 28)}
-                                    color="#5c3a16"
+                                    color={resultsMode ? "#eafff5" : "#5c3a16"}
                                 />
-                                <Text style={styles.goldButtonText}>Check Scores</Text>
+                                <Text
+                                    style={[
+                                        styles.goldButtonText,
+                                        resultsMode && styles.greenButtonText,
+                                    ]}
+                                >
+                                    {resultsMode ? "Results!" : "Check Scores"}
+                                </Text>
                             </Pressable>
                         </Animated.View>
                     </View>
@@ -269,31 +301,80 @@ export default function CompanionHeroCard({
                             </ScrollView>
 
                             <View style={styles.hideTray}>
-                                <Pressable
-                                    onPress={onClose}
-                                    accessibilityRole="button"
-                                    accessibilityLabel="Hide scores"
-                                    style={({ pressed }) => [
-                                        styles.hideButton,
-                                        pressed && styles.hideButtonPressed,
-                                    ]}
-                                >
-                                    <MaterialIcons
-                                        name="keyboard-arrow-up"
-                                        size={clamp(width * 0.06, 20, 26)}
-                                        color="#ffe9a8"
-                                    />
-                                    <Text style={styles.hideButtonText}>Hide</Text>
-                                </Pressable>
+                                {resultsMode ? (
+                                    <Pressable
+                                        onPress={onReflection}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Go to reflection"
+                                        style={({ pressed }) => [
+                                            styles.hideButton,
+                                            styles.reflectionButton,
+                                            pressed && styles.reflectionButtonPressed,
+                                        ]}
+                                    >
+                                        <Text style={styles.hideButtonText}>Reflection</Text>
+                                        <MaterialIcons
+                                            name="chevron-right"
+                                            size={clamp(width * 0.06, 20, 26)}
+                                            color="#eafff5"
+                                        />
+                                    </Pressable>
+                                ) : (
+                                    <Pressable
+                                        onPress={onClose}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Hide scores"
+                                        style={({ pressed }) => [
+                                            styles.hideButton,
+                                            pressed && styles.hideButtonPressed,
+                                        ]}
+                                    >
+                                        <MaterialIcons
+                                            name="keyboard-arrow-up"
+                                            size={clamp(width * 0.06, 20, 26)}
+                                            color="#ffe9a8"
+                                        />
+                                        <Text style={styles.hideButtonText}>Hide</Text>
+                                    </Pressable>
+                                )}
                             </View>
                         </View>
                     </View>
+
+                    {resultsMessage ? (
+                        <View style={styles.popupScrim}>
+                            <View style={styles.popup}>
+                                <Text
+                                    style={[
+                                        styles.popupTitle,
+                                        outcome === "won" && styles.popupTitleWon,
+                                    ]}
+                                >
+                                    {resultTitle}
+                                </Text>
+                                <Text style={styles.popupMessage}>{resultsMessage}</Text>
+                                <Pressable
+                                    onPress={onDismissResults}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Dismiss results"
+                                    style={({ pressed }) => [
+                                        styles.popupButton,
+                                        pressed && styles.goldButtonPressed,
+                                    ]}
+                                >
+                                    <Text style={styles.popupButtonText}>OK</Text>
+                                </Pressable>
+                            </View>
+                        </View>
+                    ) : null}
                 </ImageBackground>
             </Modal>
         </>
     );
 }
 
+
+// Claude Opus 5.0 used to assist in style of components below
 const getStyles = (screenWidth: number) => {
     return StyleSheet.create({
         card: {
@@ -350,6 +431,20 @@ const getStyles = (screenWidth: number) => {
         goldButtonPressed: {
             backgroundColor: "#f2b21f",
             transform: [{ scale: 0.97 }],
+        },
+
+        greenButton: {
+            backgroundColor: appColors.playerPrimary,
+            borderColor: appColors.playerSecondary,
+        },
+
+        greenButtonPressed: {
+            backgroundColor: appColors.playerSecondary,
+            transform: [{ scale: 0.97 }],
+        },
+
+        greenButtonText: {
+            color: "#eafff5",
         },
 
         goldButtonText: {
@@ -553,6 +648,71 @@ const getStyles = (screenWidth: number) => {
         hideButtonPressed: {
             backgroundColor: "#5c1f06",
             transform: [{ scale: 0.98 }],
+        },
+
+        reflectionButton: {
+            backgroundColor: appColors.playerPrimary,
+            borderColor: appColors.playerSecondary,
+        },
+
+        reflectionButtonPressed: {
+            backgroundColor: appColors.playerSecondary,
+            transform: [{ scale: 0.98 }],
+        },
+
+        popupScrim: {
+            ...StyleSheet.absoluteFillObject,
+            alignItems: "center",
+            justifyContent: "center",
+            paddingHorizontal: clamp(screenWidth * 0.09, 28, 52),
+            backgroundColor: "rgba(0,0,0,0.6)",
+        },
+
+        popup: {
+            width: "100%",
+            alignItems: "center",
+            backgroundColor: "#f5d7a1",
+            borderRadius: clamp(screenWidth * 0.06, 18, 28),
+            borderWidth: clamp(screenWidth * 0.008, 2, 3),
+            borderColor: "#f2c14e",
+            paddingHorizontal: clamp(screenWidth * 0.055, 18, 30),
+            paddingVertical: clamp(screenWidth * 0.055, 18, 30),
+            gap: clamp(screenWidth * 0.035, 12, 20),
+        },
+
+        popupTitle: {
+            textAlign: "center",
+            fontSize: clamp(screenWidth * 0.075, 26, 38),
+            fontWeight: "900",
+            color: appColors.companionSecondary,
+        },
+
+        popupTitleWon: {
+            color: appColors.playerSecondary,
+        },
+
+        popupMessage: {
+            textAlign: "center",
+            fontSize: clamp(screenWidth * 0.042, 15, 19),
+            lineHeight: clamp(screenWidth * 0.058, 21, 26),
+            color: "#5c3a16",
+        },
+
+        popupButton: {
+            alignSelf: "stretch",
+            alignItems: "center",
+            paddingVertical: clamp(screenWidth * 0.032, 11, 16),
+            borderRadius: 999,
+            backgroundColor: "#ffc93c",
+            borderWidth: 2,
+            borderColor: "#a86a12",
+        },
+
+        popupButtonText: {
+            fontSize: clamp(screenWidth * 0.048, 16, 21),
+            fontWeight: "900",
+            letterSpacing: 1,
+            color: "#5c3a16",
         },
 
         hideButtonText: {

@@ -9,7 +9,14 @@ import {
 } from "react";
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getHealth, isUnreachable, sync, type DayRow, type Wins } from "@/api";
+import {
+    getHealth,
+    isUnreachable,
+    reflectionStatus,
+    sync,
+    type DayRow,
+    type Wins,
+} from "@/api";
 import { getDailySteps, getHourlySteps, requestStepPermission } from "@/health/steps";
 import { localDate } from "@/health/localDate";
 import { ensureNotificationsScheduled } from "@/notifications";
@@ -41,6 +48,8 @@ type Session = {
     refresh: () => Promise<void>;
     reportFeedSeconds: (seconds: number) => Promise<void>;
     reportScoreCheckin: () => Promise<void>;
+    reflectionDone: boolean;
+    setReflectionDone: (v: boolean) => void;
 };
 
 const SessionContext = createContext<Session>({
@@ -60,6 +69,8 @@ const SessionContext = createContext<Session>({
     refresh: async () => {},
     reportFeedSeconds: async () => {},
     reportScoreCheckin: async () => {},
+    reflectionDone: false,
+    setReflectionDone: () => {},
 });
 
 function lastStudyDate(startDate: string, studyDays: number) {
@@ -92,6 +103,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const [wins, setWins] = useState<Wins>({ player: 0, companion: 0 });
     const [stepsError, setStepsError] = useState<string | null>(null);
     const [online, setOnline] = useState(true);
+    const [reflectionDone, setReflectionDone] = useState(false);
     const studyDays = enrolment?.studyDays ?? 10;
     const busy = useRef(false);
 
@@ -115,6 +127,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 setToday(r.today);
                 setDays(r.days);
                 if (r.wins) setWins(r.wins);
+                const status = await reflectionStatus(enrolment.participantId).catch(
+                    () => null
+                );
+                if (status) setReflectionDone(status.submitted);
             } catch (e: any) {
                 if (isUnreachable(e)) setOnline(false);
                 else setStepsError(e?.message ?? "Could not read steps.");
@@ -214,6 +230,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 refresh,
                 reportFeedSeconds,
                 reportScoreCheckin,
+                reflectionDone,
+                setReflectionDone,
             }}
         >
             {children}

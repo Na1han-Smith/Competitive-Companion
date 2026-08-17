@@ -7,7 +7,7 @@ import {
     useWindowDimensions,
     View,
 } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getHomeLayoutStyles } from "@/styles/global";
@@ -22,6 +22,8 @@ import { localDate } from "@/health/localDate";
 const TYPING_PAUSE_MS = 700;
 const OPENING_REPLIES: [string, string] = ["How are we doing?", "Ready for today?"];
 const SLOT_KEY = "companionSlot";
+const RESULTS_KEY = "companionResults";
+const RESULTS_HOUR = 21;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 function shortDate(iso: string) {
@@ -64,6 +66,7 @@ export default function HomeScreen() {
         setOnline,
         reportFeedSeconds,
         reportScoreCheckin,
+        reflectionDone,
     } = useSession();
     const canReply = group === "GC";
     const [messages, setMessages] = useState<FeedMessage[]>([]);
@@ -71,12 +74,45 @@ export default function HomeScreen() {
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [scoresOpen, setScoresOpen] = useState(false);
+    const [resultsMessage, setResultsMessage] = useState<string | null>(null);
+    const resultsMode = new Date().getHours() >= RESULTS_HOUR && !reflectionDone;
+
+    const loadResults = useCallback(async () => {
+        if (!participantId) return;
+        const today = localDate(new Date());
+        try {
+            const cached = await AsyncStorage.getItem(RESULTS_KEY);
+            const parsed = cached ? JSON.parse(cached) : null;
+            if (parsed?.date === today && parsed?.text) {
+                setResultsMessage(parsed.text);
+                return;
+            }
+            const r = await sendMessage(participantId, { results: true });
+            setResultsMessage(r.companionMessage.text);
+            setMessages((prev) => [...prev, r.companionMessage]);
+            if (r.replies?.length === 2) setReplies(r.replies as [string, string]);
+            await AsyncStorage.setItem(
+                RESULTS_KEY,
+                JSON.stringify({ date: today, text: r.companionMessage.text })
+            );
+        } catch (e: any) {
+            if (isUnreachable(e)) setOnline(false);
+            setResultsMessage("That's today done. Time for your evening reflection.");
+        }
+    }, [participantId, setOnline]);
 
     // Opening the score view is the declared "check-in" measure.
     const openScores = useCallback(() => {
         setScoresOpen(true);
         void reportScoreCheckin();
-    }, [reportScoreCheckin]);
+        if (resultsMode) void loadResults();
+    }, [reportScoreCheckin, resultsMode, loadResults]);
+
+    const goToReflection = useCallback(() => {
+        setScoresOpen(false);
+        setResultsMessage(null);
+        router.navigate("/reflection");
+    }, []);
 
     const scrollRef = useRef<ScrollView>(null);
     useEffect(() => {
@@ -186,6 +222,10 @@ export default function HomeScreen() {
                         expanded={scoresOpen}
                         onOpen={openScores}
                         onClose={() => setScoresOpen(false)}
+                        resultsMode={resultsMode}
+                        resultsMessage={resultsMessage}
+                        onDismissResults={() => setResultsMessage(null)}
+                        onReflection={goToReflection}
                     />
                 </View>
 
