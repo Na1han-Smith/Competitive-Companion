@@ -29,6 +29,8 @@ function slotFor(nowMin) {
 }
 
 const FINAL_SLOTS = new Set(['evening', 'results']);
+const NUDGE_SLOTS = new Set(['midday', 'evening', 'results']);
+const LOW_STEPS = 1500;
 
 function recentDays(participantId, today) {
     return db
@@ -92,6 +94,7 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
         companionSteps: row?.companion_steps ?? 0,
         result: FINAL_SLOTS.has(slot) ? resultFor(row) : null,
         recentDays: recentDays(p.id, today),
+        lowSteps: Boolean(row) && NUDGE_SLOTS.has(slot) && row.user_steps < LOW_STEPS,
         history,
         userReply,
     });

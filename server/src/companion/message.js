@@ -136,7 +136,23 @@ function describeRecentDays(recentDays) {
     return `Finished days so far — ${lines.join('; ')}.`;
 }
 
-function describeSituation({ group, slot, userSteps, companionSteps, result, recentDays }) {
+const LOW_STEPS_CAUSE = 'Their step count is very low for this point in the day. That usually means the phone or watch was not carried, rather than that they did not walk, so do not treat it as laziness.';
+
+const LOW_STEPS_NOTE = {
+    replace: {
+        neutral: `${LOW_STEPS_CAUSE} Instead of your usual message, tell them plainly to carry their device with them so their steps are recorded.`,
+        playful: `${LOW_STEPS_CAUSE} Instead of your usual message, nudge them to keep their device on them so their steps actually count.`,
+    },
+    append: {
+        neutral: `${LOW_STEPS_CAUSE} After the result and the reflection reminder, add a short line telling them to carry their device so their steps are recorded.`,
+        playful: `${LOW_STEPS_CAUSE} After the result and the reflection reminder, add a short line about keeping their device on them so their steps actually count.`,
+    },
+};
+
+const lowStepsNote = (group, slot) =>
+    LOW_STEPS_NOTE[slot === 'midday' ? 'replace' : 'append'][isPlayful(group) ? 'playful' : 'neutral'];
+
+function describeSituation({ group, slot, userSteps, companionSteps, result, recentDays, lowSteps }) {
     const diff = (companionSteps ?? 0) - (userSteps ?? 0);
     let standing;
     if (diff > 0) standing = `You (companion) are ahead by ${diff} steps.`;
@@ -150,10 +166,16 @@ function describeSituation({ group, slot, userSteps, companionSteps, result, rec
         standing,
         result ? RESULT_TEXT[result] : null,
         describeRecentDays(recentDays),
+        lowSteps ? lowStepsNote(group, slot) : null,
     ].filter(Boolean).join(' ');
 }
 
 const FALLBACK_REPLIES = ['How are you going to catch me?', "I'm going for a walk now."];
+
+const FALLBACK_LOW_STEPS = {
+    neutral: 'Your step count is low today. Remember to carry your phone with you.',
+    playful: "Steps looking low? Make sure you've got your phone on you — they don't count otherwise.",
+};
 
 const FALLBACK_MORNING = {
     neutral: 'A new day of the competition has started.',
@@ -173,15 +195,17 @@ const FALLBACK_RESULT = {
     },
 };
 
-function fallbackMessage({ group, slot, userSteps, companionSteps, result }) {
+function fallbackMessage({ group, slot, userSteps, companionSteps, result, lowSteps }) {
     const voice = isPlayful(group) ? 'playful' : 'neutral';
     if (slot === 'morning') return FALLBACK_MORNING[voice];
     if (slot === 'evening' || slot === 'results') {
         const who = FALLBACK_RESULT[voice][result ?? 'tie'];
-        return voice === 'playful'
-            ? `${who} Time for your evening reflection.`
-            : `${who} Please complete your evening reflection.`;
+        const reflect = voice === 'playful'
+            ? 'Time for your evening reflection.'
+            : 'Please complete your evening reflection.';
+        return lowSteps ? `${who} ${reflect} ${FALLBACK_LOW_STEPS[voice]}` : `${who} ${reflect}`;
     }
+    if (lowSteps) return FALLBACK_LOW_STEPS[voice];
     const diff = (companionSteps ?? 0) - (userSteps ?? 0);
     if (diff > 0) {
         return voice === 'playful'
