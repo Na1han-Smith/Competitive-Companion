@@ -117,6 +117,12 @@ export function sendMessage(
     );
 }
 
+export type ResultsResponse = { message: string };
+
+export function resultsMessage(participantId: string) {
+    return post<ResultsResponse>("/companion/results", { participantId }, 45000);
+}
+
 export type ReflectionAnswers = {
     d1: number;
     d2: number;

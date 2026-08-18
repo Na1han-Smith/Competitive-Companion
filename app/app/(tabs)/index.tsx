@@ -15,16 +15,17 @@ import CompanionHeroCard from "@/components/CompanionHeroCard";
 import MessageBubbleCompanion from "@/components/MessageBubbleCompanion";
 import MessageBubbleUser from "@/components/MessageBubbleUser";
 import ReplyOptionsBox from "@/components/ReplyOptionsBox";
-import { isUnreachable, messageHistory, sendMessage, type FeedMessage } from "@/api";
+import { isUnreachable, messageHistory, resultsMessage as fetchResults, sendMessage, type FeedMessage } from "@/api";
 import { useSession } from "@/hooks/useSession";
 import { localDate } from "@/health/localDate";
 
 const TYPING_PAUSE_MS = 700;
-const OPENING_REPLIES: [string, string] = ["How are you feeling about today?", "I'm getting my steps in today."];
+const OPENING_REPLIES: [string, string] = ["Think you can keep up with me today?", "Right, I'm off for a walk."];
 const SLOT_KEY = "companionSlot";
 const RESULTS_KEY = "companionResults";
 const RESULTS_HOUR = 21;
 const READ_KEY = "readMessages";
+const REPLIES_KEY = "companionReplies";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 function shortDate(iso: string) {
@@ -77,6 +78,23 @@ export default function HomeScreen() {
     const [scoresOpen, setScoresOpen] = useState(false);
     const [readIds, setReadIds] = useState<number[]>([]);
 
+    const applyReplies = useCallback((next?: string[]) => {
+        if (next?.length !== 2) return;
+        const pair = next as [string, string];
+        setReplies(pair);
+        void AsyncStorage.setItem(REPLIES_KEY, JSON.stringify(pair));
+    }, []);
+
+    useEffect(() => {
+        AsyncStorage.getItem(REPLIES_KEY)
+            .then((raw) => {
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                if (saved?.length === 2) setReplies(saved as [string, string]);
+            })
+            .catch(() => {});
+    }, []);
+
     useEffect(() => {
         AsyncStorage.getItem(READ_KEY)
             .then((raw) => {
@@ -107,8 +125,10 @@ export default function HomeScreen() {
     const [resultsMessage, setResultsMessage] = useState<string | null>(null);
     const resultsMode = new Date().getHours() >= RESULTS_HOUR && !reflectionDone;
 
+    const loadingResults = useRef(false);
     const loadResults = useCallback(async () => {
-        if (!participantId) return;
+        if (!participantId || loadingResults.current) return;
+        loadingResults.current = true;
         const today = localDate(new Date());
         try {
             const cached = await AsyncStorage.getItem(RESULTS_KEY);
@@ -117,17 +137,17 @@ export default function HomeScreen() {
                 setResultsMessage(parsed.text);
                 return;
             }
-            const r = await sendMessage(participantId, { results: true });
-            setResultsMessage(r.companionMessage.text);
-            setMessages((prev) => [...prev, r.companionMessage]);
-            if (r.replies?.length === 2) setReplies(r.replies as [string, string]);
+            const r = await fetchResults(participantId);
+            setResultsMessage(r.message);
             await AsyncStorage.setItem(
                 RESULTS_KEY,
-                JSON.stringify({ date: today, text: r.companionMessage.text })
+                JSON.stringify({ date: today, text: r.message })
             );
         } catch (e: any) {
             if (isUnreachable(e)) setOnline(false);
             setResultsMessage("That's today done. Time for your evening reflection.");
+        } finally {
+            loadingResults.current = false;
         }
     }, [participantId, setOnline]);
 
@@ -164,14 +184,14 @@ export default function HomeScreen() {
                 const r = await sendMessage(participantId);
                 await AsyncStorage.setItem(SLOT_KEY, slot);
                 setMessages((prev) => [...prev, r.companionMessage]);
-                if (r.replies?.length === 2) setReplies(r.replies as [string, string]);
+                applyReplies(r.replies);
             }
         } catch (e: any) {
             if (isUnreachable(e)) setOnline(false);
         } finally {
             loading.current = false;
         }
-    }, [participantId, setOnline]);
+    }, [participantId, setOnline, applyReplies]);
 
     useEffect(() => {
         void refreshFeed();
@@ -225,7 +245,7 @@ export default function HomeScreen() {
             const r = await sendMessage(participantId, { userReply: text });
             await new Promise((resolve) => setTimeout(resolve, TYPING_PAUSE_MS));
             setMessages((prev) => [...prev, r.companionMessage]);
-            if (r.replies?.length === 2) setReplies(r.replies as [string, string]);
+            applyReplies(r.replies);
         } catch (e: any) {
             setMessages((prev) => prev.filter((m) => m.id !== pending.id));
             if (isUnreachable(e)) {

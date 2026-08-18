@@ -7,11 +7,16 @@ import { appColors, clamp, getHomeLayoutStyles } from "@/styles/global";
 import { useSession } from "@/hooks/useSession";
 import type { DayRow } from "@/api";
 
+const STEP_METRES = 0.762;
+
 export default function HistoryScreen() {
     const { days: rows, studyDays, online } = useSession();
     const points = [...rows]
         .filter((r) => r.day_number >= 1 && r.day_number <= studyDays)
         .sort((a, b) => a.day_number - b.day_number);
+
+    const totalSteps = points.reduce((n, r) => n + r.user_steps, 0);
+    const km = (totalSteps * STEP_METRES) / 1000;
 
     const { width, height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
@@ -30,6 +35,9 @@ export default function HistoryScreen() {
             <View style={chartStyles.card}>
                 <View style={[chartStyles.content, online ? null : chartStyles.dimmed]}>
                     <Text style={chartStyles.title}>Step History</Text>
+                    <Text style={chartStyles.subtitle}>
+                        You&#39;ve walked {km < 10 ? km.toFixed(1) : Math.round(km)} km
+                    </Text>
 
                     <View style={chartStyles.graphWrapper} onLayout={handleGraphLayout}>
                         {graphSize.width > 0 && graphSize.height > 0 ? (
@@ -205,6 +213,14 @@ const getChartStyles = (screenWidth: number) =>
             fontWeight: "800",
             color: "#8a6031",
             marginBottom: clamp(screenWidth * 0.02, 6, 10),
+        },
+
+        subtitle: {
+            textAlign: "center",
+            fontSize: clamp(screenWidth * 0.036, 13, 16),
+            fontWeight: "600",
+            color: "#4a3b22",
+            marginBottom: clamp(screenWidth * 0.025, 8, 12),
         },
 
         graphWrapper: {
