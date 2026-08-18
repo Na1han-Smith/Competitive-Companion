@@ -6,11 +6,16 @@ const assert = require('assert');
 const {
     DEFAULT_CONFIG,
     RESULT_LOCK_MIN,
+    adaptivePlan,
     applyLock,
-    gaDailyTarget,
-    gaCompanionSteps,
-    usualBaseline,
+    baselineSteps,
     computeCompanion,
+    cumulativeAt,
+    gaCompanionSteps,
+    gaDailyTarget,
+    gaHourlyPlan,
+    reconcileTotal,
+    userHourlyFor,
 } = require('../src/companion/pacing');
 const sd = require('../src/studyday');
 
@@ -23,6 +28,25 @@ function ok(name, cond) {
 }
 
 const END = cfg.dayEndMin;
+const total = (list) => list.reduce((a, b) => a + b, 0);
+
+function shapedDay(steps, shape) {
+    const weights = shape ?? [0, 0, 0, 0, 0, 0, 1, 3, 5, 3, 2, 3, 5, 4, 2, 3, 4, 5, 4, 4, 3, 0, 0, 0];
+    const sum = total(weights);
+    return weights.map((w) => (w > 0 ? Math.round((steps * w) / sum) : 0));
+}
+
+function walk(plan, userHourly, untilHour = 21) {
+    const gaps = [];
+    let companion = 0;
+    let user = 0;
+    for (let h = 0; h < untilHour; h++) {
+        companion += plan[h] ?? 0;
+        user += userHourly[h] ?? 0;
+        gaps.push(companion - user);
+    }
+    return { gaps, companion, user };
+}
 
 console.log('\nGA — predetermined, independent of the user');
 {
@@ -56,35 +80,200 @@ console.log('\nGA — completed days show the full target');
     ok('the same day in progress is well short of target', todayEarly.companionSteps < target);
 }
 
-console.log('\nGB/GC — adaptive, capped at usual');
+console.log('\nGA — the shape is uneven, with plateaus');
 {
-    const prior = [8000, 8200, 7800];
-    ok('usual baseline is the mean of prior days', usualBaseline(prior, cfg) === 8000);
+    for (const day of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+        const plan = gaHourlyPlan(day, 'shape', cfg);
+        assert.strictEqual(total(plan), gaDailyTarget(day, 'shape', cfg), 'day ' + day + ' does not sum to target');
+        assert.ok(plan.every((v) => v >= 0), 'day ' + day + ' has a negative hour');
+        assert.ok(total(plan.slice(0, 6)) === 0, 'day ' + day + ' walks before 6am');
+        assert.ok(total(plan.slice(21)) === 0, 'day ' + day + ' walks after the lock');
+        assert.ok(plan.slice(6, 21).some((v) => v === 0), 'day ' + day + ' has no plateau');
+        let run = 0;
+        for (let h = 8; h <= 20; h++) {
+            run = plan[h] === 0 ? run + 1 : 0;
+            assert.ok(run <= 2, 'day ' + day + ' stalls for 3 hours');
+        }
+        assert.ok(plan[7] > 0 && plan[8] > 0 && plan[17] > 0 && plan[18] > 0, 'day ' + day + ' flattens a commute hour');
+    }
+    ok('every GA day sums to its target, with 1-2 plateaus and no 3-hour stall', true);
 
-    const below = computeCompanion({ group: 'GB', participantId: 'u1', dayNumber: 4, userSteps: 5000, priorDailyTotals: prior, isComplete: true }, cfg);
-    ok('companion leads a below-usual user', below.companionSteps > 5000);
+    const plan = gaHourlyPlan(4, 'wobble', cfg);
+    const active = plan.slice(6, 21).filter((v) => v > 0);
+    ok('the hourly increments vary by more than 2x', Math.max(...active) / Math.min(...active) > 2);
 
-    const above = computeCompanion({ group: 'GB', participantId: 'u1', dayNumber: 4, userSteps: 9500, priorDailyTotals: prior, isComplete: true }, cfg);
-    ok('an above-usual day beats the companion', 9500 > above.companionSteps);
-    ok('a big day is held to the maximum trail', above.companionSteps === 9500 - cfg.maxTrail);
-
-    const smallOvertake = computeCompanion({ group: 'GB', participantId: 'u1', dayNumber: 4, userSteps: 8300, priorDailyTotals: prior, isComplete: true }, cfg);
-    ok('a small overtake still pins the companion at the cap', smallOvertake.companionSteps === 8000);
-
-    const huge = computeCompanion({ group: 'GB', participantId: 'u1', dayNumber: 4, userSteps: 20000, priorDailyTotals: prior, isComplete: true }, cfg);
-    ok('the user is never more than maxTrail ahead', 20000 - huge.companionSteps === cfg.maxTrail);
-
-    const gc = computeCompanion({ group: 'GC', participantId: 'u2', dayNumber: 4, userSteps: 4000, priorDailyTotals: prior, isComplete: true }, cfg);
-    const gb = computeCompanion({ group: 'GB', participantId: 'u2', dayNumber: 4, userSteps: 4000, priorDailyTotals: prior, isComplete: true }, cfg);
-    ok('GB and GC pace identically', gc.companionSteps === gb.companionSteps);
+    ok('the plan is identical on repeat calls',
+        gaHourlyPlan(4, 'wobble', cfg).join() === gaHourlyPlan(4, 'wobble', cfg).join());
+    ok('different participants get different shapes',
+        gaHourlyPlan(4, 'wobble', cfg).join() !== gaHourlyPlan(4, 'other', cfg).join());
 }
 
-console.log('\nDay 1 — no history falls back to the default usual');
+console.log('\nGB/GC — the band is never broken');
 {
-    const d1 = computeCompanion({ group: 'GB', participantId: 'u9', dayNumber: 1, userSteps: 3000, priorDailyTotals: [], isComplete: false }, cfg);
-    ok('day-1 cap is defaultUsual', d1.cap === cfg.defaultUsual);
-    const big = computeCompanion({ group: 'GB', participantId: 'u9', dayNumber: 1, userSteps: 12000, priorDailyTotals: [], isComplete: false }, cfg);
-    ok('a big day 1 still beats the companion', 12000 > big.companionSteps);
+    for (const steps of [0, 500, 3000, 6500, 8000, 9500, 14000, 22000, 40000]) {
+        const user = shapedDay(steps);
+        const plan = adaptivePlan({ participantId: 'band', dateLocal: '2026-08-25', userHourly: user, baseline: 8000 }, cfg);
+        let companion = 0;
+        let walked = 0;
+        for (let h = 0; h < 21; h++) {
+            assert.ok(plan[h] >= 0, steps + ': companion goes backwards at hour ' + h);
+            companion += plan[h];
+            walked += user[h];
+            assert.ok(companion - walked <= cfg.maxLead, steps + ': more than maxLead ahead at hour ' + h);
+            assert.ok(walked - companion <= cfg.maxTrail, steps + ': more than maxTrail behind at hour ' + h);
+        }
+    }
+    ok('the companion stays within maxLead/maxTrail on every profile', true);
+    ok('the companion never walks backwards', true);
+}
+
+console.log('\nGB/GC — the gap moves on its own');
+{
+    const user = shapedDay(8000);
+    const plan = adaptivePlan({ participantId: 'wander', dateLocal: '2026-08-26', userHourly: user, baseline: 8000 }, cfg);
+    const active = walk(plan, user).gaps.slice(7, 21);
+
+    let repeats = 1;
+    let worst = 1;
+    for (let i = 1; i < active.length; i++) {
+        repeats = active[i] === active[i - 1] ? repeats + 1 : 1;
+        worst = Math.max(worst, repeats);
+    }
+    ok('the gap is never the same for 3 hours running', worst < 3);
+    ok('the gap both leads and trails during the day',
+        Math.max(...active) > 0 && Math.min(...active) < 0);
+    ok('the companion is not pinned to a fixed lead', new Set(active).size > active.length / 2);
+}
+
+console.log('\nGB/GC — a standing-still user still gets chased');
+{
+    const idle = new Array(24).fill(0);
+    const plan = adaptivePlan({ participantId: 'idle', dateLocal: '2026-08-27', userHourly: idle, baseline: 8000 }, cfg);
+    const { companion } = walk(plan, idle);
+    ok('the companion keeps walking while the user does not', companion > 0);
+    ok('but never further than maxLead', companion <= cfg.maxLead);
+}
+
+console.log('\nGB/GC — effort earns the lead');
+{
+    const steady = new Array(24).fill(0);
+    for (let h = 7; h <= 20; h++) steady[h] = 300;
+    const burst = steady.slice();
+    burst[10] = 1600;
+
+    const a = adaptivePlan({ participantId: 'burst', dateLocal: '2026-08-28', userHourly: steady, baseline: 8000 }, cfg);
+    const b = adaptivePlan({ participantId: 'burst', dateLocal: '2026-08-28', userHourly: burst, baseline: 8000 }, cfg);
+    const gapA = walk(a, steady).gaps[10];
+    const gapB = walk(b, burst).gaps[10];
+    ok('an hour of real walking buys ground on the companion', gapB < gapA - 200);
+    ok('the burst lead is still there an hour later', walk(b, burst).gaps[11] < gapA);
+    ok('the companion closes the burst lead back down afterwards', walk(b, burst).gaps[14] > gapB + 500);
+}
+
+console.log('\nGB/GC — the result is earned');
+{
+    const outcome = (steps, pid, baseline = 8000) => {
+        const user = shapedDay(steps);
+        const plan = adaptivePlan({ participantId: pid, dateLocal: '2026-08-29', userHourly: user, baseline }, cfg);
+        const { companion, user: walked } = walk(plan, user);
+        return walked - companion;
+    };
+    for (const steps of [2000, 3000, 4000, 5000, 6000, 7000]) {
+        assert.ok(outcome(steps, 'low' + steps) < 0, steps + ' should not beat the companion');
+    }
+    ok('every well-below-baseline day loses', true);
+
+    for (const steps of [9000, 10000, 12000, 16000, 25000]) {
+        assert.ok(outcome(steps, 'high' + steps) > 0, steps + ' should beat the companion');
+    }
+    ok('every clearly-above-baseline day wins', true);
+    ok('a big day wins by a visible margin', outcome(14000, 'r3') > 300);
+
+    let wins = 0;
+    const days = 60;
+    for (let i = 0; i < days; i++) {
+        if (outcome(6400 + ((i * 37) % 100) * 36, 'w' + i) > 0) wins++;
+    }
+    const rate = wins / days;
+    ok('the user wins a fair share of typical days (' + Math.round(rate * 100) + '%)',
+        rate >= 0.35 && rate <= 0.7);
+
+    let level = 0;
+    for (let i = 0; i < 40; i++) {
+        const own = 7000 + (i % 5) * 500;
+        if (outcome(own, 'lvl' + i, own) > 0) level++;
+    }
+    ok('walking your own usual amount is close to a coin flip (' + Math.round((level / 40) * 100) + '%)',
+        level / 40 >= 0.3 && level / 40 <= 0.7);
+}
+
+console.log('\nGB/GC — replay is stable');
+{
+    const user = shapedDay(9000);
+    const a = adaptivePlan({ participantId: 'stable', dateLocal: '2026-08-30', userHourly: user, baseline: 8000 }, cfg);
+    const b = adaptivePlan({ participantId: 'stable', dateLocal: '2026-08-30', userHourly: user, baseline: 8000 }, cfg);
+    ok('the same day replays identically', a.join() === b.join());
+    ok('a different date gives a different race',
+        adaptivePlan({ participantId: 'stable', dateLocal: '2026-08-31', userHourly: user, baseline: 8000 }, cfg).join() !== a.join());
+
+    const args = { dayNumber: 4, dateLocal: '2026-08-27', userSteps: 7000, userHourly: shapedDay(7000), nowMin: END, priorDailyTotals: [8000, 8200, 7800], isComplete: true };
+    const gb = computeCompanion({ group: 'GB', participantId: 'u2', ...args }, cfg);
+    const gc = computeCompanion({ group: 'GC', participantId: 'u2', ...args }, cfg);
+    ok('GB and GC pace identically', gb.companionSteps === gc.companionSteps);
+}
+
+console.log('\nBaseline — recent days count for more');
+{
+    ok('no history falls back to the default', baselineSteps([], cfg) === cfg.defaultUsual);
+    ok('a single day is that day', baselineSteps([6000], cfg) === 6000);
+    ok('a flat history is that level', Math.round(baselineSteps([8000, 8000, 8000], cfg)) === 8000);
+
+    const rising = baselineSteps([4000, 4000, 12000], cfg);
+    const falling = baselineSteps([12000, 4000, 4000], cfg);
+    ok('the same days in a different order weight differently', Math.round(rising) !== Math.round(falling));
+    ok('the most recent day pulls hardest', rising > falling);
+    ok('one big day cannot drag the baseline all the way up', rising < 12000);
+}
+
+console.log('\nHourly series — totals always agree');
+{
+    ok('a stale hourly series is rescaled to the authoritative total',
+        total(userHourlyFor(9000, shapedDay(4000), 24 * 60, cfg)) === 9000);
+
+    const none = userHourlyFor(6000, null, 13 * 60, cfg);
+    ok('a missing hourly series is synthesised to the total', total(none) === 6000);
+    ok('the synthesised series does not walk in the future', total(none.slice(14)) === 0);
+    ok('nothing is walked overnight', total(none.slice(0, 6)) === 0);
+    ok('a zero day is all zeroes', total(userHourlyFor(0, null, 12 * 60, cfg)) === 0);
+
+    ok('cumulativeAt reads the series by the clock',
+        cumulativeAt([0, 0, 0, 0, 0, 0, 100, 200, 300], 8 * 60) === 300);
+    ok('cumulativeAt interpolates inside the current hour',
+        cumulativeAt([0, 0, 0, 0, 0, 0, 100, 200, 300], 8 * 60 + 30) === 450);
+
+    ok('reconcileTotal can add to a series', total(reconcileTotal([1, 2, 3], 10)) === 10);
+    ok('reconcileTotal can trim a series', total(reconcileTotal(shapedDay(9000), 8000)) === 8000);
+    ok('reconcileTotal never makes an hour negative',
+        reconcileTotal(shapedDay(9000), 100).every((v) => v >= 0));
+}
+
+console.log('\nAfter the lock the companion mirrors the user');
+{
+    const user = shapedDay(8000);
+    user[21] = 900;
+    user[22] = 400;
+
+    const r = computeCompanion({ group: 'GA', participantId: 'mirror', dayNumber: 2, dateLocal: '2026-08-25', userSteps: total(user), userHourly: user, nowMin: END, priorDailyTotals: [], isComplete: true }, cfg);
+    ok('post-lock user steps are added to the companion',
+        r.companionSteps === gaDailyTarget(2, 'mirror', cfg) + 1300);
+    ok('the mirrored steps land in the right hours', r.hourly[21] === 900 && r.hourly[22] === 400);
+
+    const adaptive = computeCompanion({ group: 'GB', participantId: 'mirror', dayNumber: 2, dateLocal: '2026-08-25', userSteps: total(user), userHourly: user, nowMin: END, priorDailyTotals: [8000], isComplete: true }, cfg);
+    const beforeLock = total(adaptive.hourly.slice(0, 21));
+    const walked = total(user.slice(0, 21));
+    ok('the adaptive day is still decided at 9pm',
+        walked - beforeLock <= cfg.maxTrail && beforeLock - walked <= cfg.maxLead);
+    ok('and the late steps do not change the margin', adaptive.companionSteps - beforeLock === 1300);
 }
 
 console.log('\nstudyday — dates and study days');
@@ -128,8 +317,18 @@ console.log('\nEdge cases');
     ok('unknown group throws', (() => {
         try { computeCompanion({ group: 'GX', participantId: 'x', dayNumber: 1 }, cfg); return false; } catch { return true; }
     })());
-    const zero = computeCompanion({ group: 'GB', participantId: 'z', dayNumber: 2, userSteps: 0, priorDailyTotals: [8000], isComplete: true }, cfg);
-    ok('zero user steps gives the minimum lead', zero.companionSteps === cfg.minLead);
+
+    const zero = computeCompanion({ group: 'GB', participantId: 'z', dayNumber: 2, dateLocal: '2026-08-25', userSteps: 0, userHourly: null, nowMin: END, priorDailyTotals: [8000], isComplete: true }, cfg);
+    ok('a zero-step day still leaves the companion in the band',
+        zero.companionSteps >= 0 && zero.companionSteps <= cfg.maxLead);
+
+    const noHourly = computeCompanion({ group: 'GB', participantId: 'z', dayNumber: 3, dateLocal: '2026-08-26', userSteps: 7500, userHourly: null, nowMin: END, priorDailyTotals: [8000], isComplete: true }, cfg);
+    ok('a client that sends no hourly data still gets a legal race',
+        7500 - noHourly.companionSteps <= cfg.maxTrail && noHourly.companionSteps - 7500 <= cfg.maxLead);
+
+    const short = computeCompanion({ group: 'GB', participantId: 'z', dayNumber: 4, dateLocal: '2026-08-27', userSteps: 4000, userHourly: [0, 0, 0, 0, 0, 0, 500, 900], nowMin: 9 * 60, priorDailyTotals: [8000], isComplete: false }, cfg);
+    ok('a truncated hourly series is rescaled rather than trusted', total(short.userHourly) === 4000);
+    ok('an in-progress day reads by the clock', short.companionSteps <= 4000 + cfg.maxLead);
 }
 
 console.log('\nAll ' + passed + ' assertions passed.\n');

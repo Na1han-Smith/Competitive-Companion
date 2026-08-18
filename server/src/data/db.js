@@ -2,6 +2,7 @@
 
 const Database = require('better-sqlite3');
 const { config } = require('../config');
+const { PACING_VERSION } = require('../companion/pacing');
 const db = new Database(config.dbPath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
@@ -25,6 +26,9 @@ CREATE TABLE IF NOT EXISTS day_log (
   seconds_on_feed  INTEGER NOT NULL DEFAULT 0,
   locked_user_steps       INTEGER,
   locked_companion_steps  INTEGER,
+  user_hourly      TEXT,
+  companion_hourly TEXT,
+  pacing_version   INTEGER,
   updated_at       INTEGER NOT NULL,
   PRIMARY KEY (participant_id, date_local)
 );
@@ -56,6 +60,8 @@ CREATE TABLE IF NOT EXISTS reflections (
 );
 `);
 
+const LEGACY_COLUMN = 'app_opens';
+
 {
     const cols = db.prepare('PRAGMA table_info(day_log)').all().map((c) => c.name);
     if (!cols.includes('score_checkins')) {
@@ -65,13 +71,18 @@ CREATE TABLE IF NOT EXISTS reflections (
         db.exec('ALTER TABLE day_log ADD COLUMN locked_user_steps INTEGER');
         db.exec('ALTER TABLE day_log ADD COLUMN locked_companion_steps INTEGER');
     }
-    if (cols.includes('app_opens')) {
+    if (!cols.includes('user_hourly')) {
+        db.exec('ALTER TABLE day_log ADD COLUMN user_hourly TEXT');
+        db.exec('ALTER TABLE day_log ADD COLUMN companion_hourly TEXT');
+        db.exec('ALTER TABLE day_log ADD COLUMN pacing_version INTEGER');
+    }
+    if (cols.includes(LEGACY_COLUMN)) {
         try {
-            db.exec('ALTER TABLE day_log DROP COLUMN app_opens');
+            db.exec(`ALTER TABLE day_log DROP COLUMN ${LEGACY_COLUMN}`);
         } catch (err) {
             // SQLite < 3.35 cannot drop a column; blank it so it cannot be mistaken for data.
-            db.exec('UPDATE day_log SET app_opens = 0 WHERE app_opens <> 0');
-            console.warn('Could not drop day_log.app_opens, zeroed it instead:', err.message);
+            db.exec(`UPDATE day_log SET ${LEGACY_COLUMN} = 0 WHERE ${LEGACY_COLUMN} <> 0`);
+            console.warn(`Could not drop day_log.${LEGACY_COLUMN}, zeroed it instead:`, err.message);
         }
     }
 }
@@ -99,18 +110,23 @@ function getParticipantByNickname(nickname) {
 
 // --- day_log ---------------------------------------------------------------
 const _upsertUserSteps = db.prepare(`
-  INSERT INTO day_log (participant_id, date_local, user_steps, updated_at)
-  VALUES (@participantId, @dateLocal, @userSteps, @updatedAt)
+  INSERT INTO day_log (participant_id, date_local, user_steps, user_hourly, updated_at)
+  VALUES (@participantId, @dateLocal, @userSteps, @userHourly, @updatedAt)
   ON CONFLICT(participant_id, date_local) DO UPDATE SET
     user_steps = excluded.user_steps,
+    user_hourly = COALESCE(excluded.user_hourly, day_log.user_hourly),
     updated_at = excluded.updated_at
 `);
 
 const _upsertCompanionSteps = db.prepare(`
-  INSERT INTO day_log (participant_id, date_local, companion_steps, updated_at)
-  VALUES (@participantId, @dateLocal, @companionSteps, @updatedAt)
+  INSERT INTO day_log (participant_id, date_local, companion_steps, companion_hourly,
+                       pacing_version, updated_at)
+  VALUES (@participantId, @dateLocal, @companionSteps, @companionHourly,
+          @pacingVersion, @updatedAt)
   ON CONFLICT(participant_id, date_local) DO UPDATE SET
     companion_steps = excluded.companion_steps,
+    companion_hourly = excluded.companion_hourly,
+    pacing_version = excluded.pacing_version,
     updated_at = excluded.updated_at
 `);
 
@@ -127,13 +143,26 @@ const _bumpUsage = db.prepare(`
 `);
 
 /** The only writer of user_steps. */
-function recordUserSteps(participantId, dateLocal, userSteps) {
-    _upsertUserSteps.run({ participantId, dateLocal, userSteps, updatedAt: Date.now() });
+function recordUserSteps(participantId, dateLocal, userSteps, userHourly) {
+    _upsertUserSteps.run({
+        participantId,
+        dateLocal,
+        userSteps,
+        userHourly: Array.isArray(userHourly) ? JSON.stringify(userHourly) : null,
+        updatedAt: Date.now(),
+    });
 }
 
 /** The only writer of companion_steps. */
-function recordCompanionSteps(participantId, dateLocal, companionSteps) {
-    _upsertCompanionSteps.run({ participantId, dateLocal, companionSteps, updatedAt: Date.now() });
+function recordCompanionSteps(participantId, dateLocal, companionSteps, companionHourly) {
+    _upsertCompanionSteps.run({
+        participantId,
+        dateLocal,
+        companionSteps,
+        companionHourly: Array.isArray(companionHourly) ? JSON.stringify(companionHourly) : null,
+        pacingVersion: PACING_VERSION,
+        updatedAt: Date.now(),
+    });
 }
 
 /** Usage counters accumulate rather than overwrite. */
