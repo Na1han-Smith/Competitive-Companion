@@ -28,8 +28,6 @@ function slotFor(nowMin) {
     return 'evening';
 }
 
-const FINAL_SLOTS = new Set(['evening', 'results']);
-const NUDGE_SLOTS = new Set(['midday', 'evening', 'results']);
 const LOW_STEPS = 1500;
 
 function recentDays(participantId, today) {
@@ -62,12 +60,12 @@ router.post('/companion/history', requireParticipant, (req, res) => {
 });
 
 /**
- * Body: { participantId, userReply?, results? }
+ * Body: { participantId, userReply? }
  * Steps, group, history and the time slot all come from the server, not the client.
  */
 router.post('/companion/message', requireParticipant, asyncRoute(async (req, res) => {
     const p = req.participant;
-    const { userReply, results } = req.body ?? {};
+    const { userReply } = req.body ?? {};
     // Replying to the companion is a GC-only feature.
     if (userReply && p.study_group !== 'GC') {
         return res.status(403).json({ error: 'replies are not enabled for this group' });
@@ -78,7 +76,7 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
     }
     const row = db.getDay(p.id, today);
     const nowMin = sd.minutesNowLocal();
-    const slot = results && nowMin >= RESULT_LOCK_MIN ? 'results' : slotFor(nowMin);
+    const slot = slotFor(nowMin);
     const history = db
         .recentMessages(p.id, 10)
         .map((m) => ({ sender: m.role, text: m.content }));
@@ -87,14 +85,19 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
         storedReply = db.addMessage(p.id, 'user', userReply);
         db.recordUsage(p.id, today, { messagesSent: 1 });
     }
+    const lowSteps =
+        !userReply && slot === 'midday' && Boolean(row) && !row.nudged
+        && row.user_steps < LOW_STEPS;
+    if (lowSteps) db.markNudged(p.id, today);
+
     const result = await generateCompanionMessage({
         group: p.study_group,
         slot,
         userSteps: row?.user_steps ?? 0,
         companionSteps: row?.companion_steps ?? 0,
-        result: FINAL_SLOTS.has(slot) ? resultFor(row) : null,
+        result: slot === 'evening' ? resultFor(row) : null,
         recentDays: recentDays(p.id, today),
-        lowSteps: Boolean(row) && NUDGE_SLOTS.has(slot) && row.user_steps < LOW_STEPS,
+        lowSteps,
         history,
         userReply,
     });
@@ -104,6 +107,29 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
         userMessage: storedReply ? asFeedMessage(storedReply) : null,
         companionMessage: asFeedMessage(stored),
     });
+}));
+
+router.post('/companion/results', requireParticipant, asyncRoute(async (req, res) => {
+    const p = req.participant;
+    const today = sd.todayLocal();
+    if (sd.minutesNowLocal() < RESULT_LOCK_MIN) {
+        return res.status(409).json({ error: 'results are not final yet' });
+    }
+    const existing = db.getResultsMessage(p.id, today);
+    if (existing) return res.json({ message: existing });
+
+    const row = db.getDay(p.id, today);
+    const result = await generateCompanionMessage({
+        group: p.study_group,
+        slot: 'results',
+        userSteps: row?.user_steps ?? 0,
+        companionSteps: row?.companion_steps ?? 0,
+        result: resultFor(row),
+        recentDays: recentDays(p.id, today),
+        history: [],
+    });
+    db.saveResultsMessage(p.id, today, result.message);
+    res.json({ message: db.getResultsMessage(p.id, today) ?? result.message });
 }));
 
 module.exports = router;

@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS day_log (
   score_checkins   INTEGER NOT NULL DEFAULT 0,
   messages_sent    INTEGER NOT NULL DEFAULT 0,
   seconds_on_feed  INTEGER NOT NULL DEFAULT 0,
+  nudged                  INTEGER NOT NULL DEFAULT 0,
+  results_message         TEXT,
   locked_user_steps       INTEGER,
   locked_companion_steps  INTEGER,
   user_hourly      TEXT,
@@ -66,6 +68,12 @@ const LEGACY_COLUMN = 'app_opens';
     const cols = db.prepare('PRAGMA table_info(day_log)').all().map((c) => c.name);
     if (!cols.includes('score_checkins')) {
         db.exec('ALTER TABLE day_log ADD COLUMN score_checkins INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!cols.includes('results_message')) {
+        db.exec('ALTER TABLE day_log ADD COLUMN results_message TEXT');
+    }
+    if (!cols.includes('nudged')) {
+        db.exec('ALTER TABLE day_log ADD COLUMN nudged INTEGER NOT NULL DEFAULT 0');
     }
     if (!cols.includes('locked_user_steps')) {
         db.exec('ALTER TABLE day_log ADD COLUMN locked_user_steps INTEGER');
@@ -176,6 +184,29 @@ function recordUsage(participantId, dateLocal, {
     });
 }
 
+const _saveResultsMessage = db.prepare(
+    'UPDATE day_log SET results_message = ?, updated_at = ? WHERE participant_id = ? AND date_local = ? AND results_message IS NULL'
+);
+const _getResultsMessage = db.prepare(
+    'SELECT results_message FROM day_log WHERE participant_id = ? AND date_local = ?'
+);
+
+function saveResultsMessage(participantId, dateLocal, text) {
+    _saveResultsMessage.run(text, Date.now(), participantId, dateLocal);
+}
+
+function getResultsMessage(participantId, dateLocal) {
+    return _getResultsMessage.get(participantId, dateLocal)?.results_message ?? null;
+}
+
+const _markNudged = db.prepare(
+    'UPDATE day_log SET nudged = 1, updated_at = ? WHERE participant_id = ? AND date_local = ?'
+);
+
+function markNudged(participantId, dateLocal) {
+    _markNudged.run(Date.now(), participantId, dateLocal);
+}
+
 const _lockResult = db.prepare(`
   UPDATE day_log
      SET locked_user_steps = @userSteps,
@@ -211,7 +242,8 @@ const _getWins = db.prepare(`
     SUM(CASE WHEN user_steps > companion_steps THEN 1 ELSE 0 END) AS player,
     SUM(CASE WHEN companion_steps > user_steps THEN 1 ELSE 0 END) AS companion
   FROM day_log
-  WHERE participant_id = ? AND date_local < ? AND user_steps > 0
+  WHERE participant_id = ? AND user_steps > 0
+    AND (date_local < ? OR locked_user_steps IS NOT NULL)
 `);
 
 function getWins(participantId, beforeDate) {
@@ -282,7 +314,8 @@ function getReflection(participantId, dateLocal) {
 module.exports = {
     transaction,
     createParticipant, getParticipant, getParticipantByNickname,
-    recordUserSteps, recordCompanionSteps, recordUsage, lockResult,
+    recordUserSteps, recordCompanionSteps, recordUsage, lockResult, markNudged,
+    saveResultsMessage, getResultsMessage,
     getDay, getDayLog, getWins,
     addMessage, recentMessages, messageHistory,
     saveReflection, getReflection,

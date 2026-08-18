@@ -25,10 +25,8 @@ Your job: send ONE short message (1 sentence, under ~20 words) about the competi
 Style rules:
 - Flat and factual. No jokes, no trash-talk, no nicknames, no praise, no encouragement,
   no personality, no exclamation marks. Read like a status line, not like a person.
-- Do not report the raw step counts every time. Roughly one message in three should
-  quote figures. The rest should state something plain without them: which of you is
-  ahead, that the day is still in progress, that the day is finished, how today compares
-  with earlier days.
+- Each scheduled message tells you whether to quote figures. Follow it. If it says no
+  figures, state the position in plain words instead.
 - Vary how you open. Do not start consecutive messages the same way.
 - Never ask a question. The user has no way to reply, and rhetorical questions do not
   suit this register either.
@@ -66,11 +64,9 @@ Style rules:
   Brag, taunt, challenge, psych them out, talk about your own walking, wonder out loud
   whether they can keep up. "I'm on a roll today, bet you can't keep up" is a good
   message. "You have 4,300 steps and I have 4,800" is a bad one.
-- Only quote a real number when it actually lands — a big lead, a close race, a
-  comeback. Roughly one message in three, not every time.
-- End with a short, easy question most of the time, but not every single time. Landing a
-  boast or a bit of trash-talk with no question attached keeps you from sounding like a
-  survey.
+- Each scheduled message tells you what it should be — a question, a taunt, the numbers,
+  a fact, a joke. Follow it. If it says no figures, use none.
+- Keep any jokes clean and daft.
 - Vary how you open. Do not start consecutive messages the same way.
 - At most one emoji, and only when it feels natural.
 - Stay in character.
@@ -157,20 +153,51 @@ function describeRecentDays(recentDays) {
 const LOW_STEPS_CAUSE = 'Their step count is very low for this point in the day. That usually means the phone or watch was not carried, rather than that they did not walk, so do not treat it as laziness.';
 
 const LOW_STEPS_NOTE = {
-    replace: {
-        neutral: `${LOW_STEPS_CAUSE} Instead of your usual message, tell them plainly to carry their device with them so their steps are recorded.`,
-        playful: `${LOW_STEPS_CAUSE} Instead of your usual message, nudge them to keep their device on them so their steps actually count.`,
-    },
-    append: {
-        neutral: `${LOW_STEPS_CAUSE} After the result and the reflection reminder, add a short line telling them to carry their device so their steps are recorded.`,
-        playful: `${LOW_STEPS_CAUSE} After the result and the reflection reminder, add a short line about keeping their device on them so their steps actually count.`,
-    },
+    neutral: `${LOW_STEPS_CAUSE} Instead of your usual message, tell them plainly to carry their device with them so their steps are recorded.`,
+    playful: `${LOW_STEPS_CAUSE} Instead of your usual message, nudge them to keep their device on them so their steps actually count.`,
 };
 
-const lowStepsNote = (group, slot) =>
-    LOW_STEPS_NOTE[slot === 'midday' ? 'replace' : 'append'][isPlayful(group) ? 'playful' : 'neutral'];
+const STEP_FACTS = [
+    'The 10,000 step target came from a 1960s Japanese pedometer called the manpo-kei, whose name literally means 10,000 step meter. It was a brand name, not a medical guideline.',
+    'Most adults average somewhere between 5,000 and 7,000 steps a day without trying.',
+    'Around 2,000 steps covers roughly a kilometre and a half for most people.',
+    'A brisk ten minute walk works out at about 1,000 steps.',
+    'Studies link higher daily step counts with lower mortality risk, and the benefit largely levels off somewhere around 7,000 to 9,000 steps.',
+    'How briskly you walk matters as well as how far — pace is linked to benefit independently of step count.',
+    'Walking is weight bearing exercise, so it loads your bones as well as your heart.',
+    'Breaking up long periods of sitting with short walks is linked with better health, even when the daily total stays the same.',
+];
 
-/** Facts only. Goes in the system message so it never competes with the user's words. */
+const pickFact = () => STEP_FACTS[Math.floor(Math.random() * STEP_FACTS.length)];
+
+const factNote = () =>
+    `Work this fact about walking into your message, in your own words: ${pickFact()} State it as given — do not add extra figures or claims of your own.`;
+
+const FLAVOURS = {
+    neutral: [
+        { weight: 45, note: () => 'Say where things stand in plain words. Do not quote any figures this time.' },
+        { weight: 30, note: () => 'Report the current step numbers.' },
+        { weight: 25, note: factNote },
+    ],
+    playful: [
+        { weight: 35, note: () => 'Ask them something about their own day or their walking. No figures this time.' },
+        { weight: 25, note: () => 'Brag, taunt or challenge them. No figures this time, and no question at the end.' },
+        { weight: 15, note: () => 'Use the actual step numbers — the gap is worth mentioning right now.' },
+        { weight: 15, note: factNote },
+        { weight: 10, note: () => 'Offer them a joke about walking or steps, and tell it if they take you up on it.' },
+    ],
+};
+
+function pickFlavour(voice) {
+    const rows = FLAVOURS[voice];
+    let x = Math.random() * rows.reduce((n, r) => n + r.weight, 0);
+    for (const r of rows) {
+        x -= r.weight;
+        if (x <= 0) return r.note();
+    }
+    return rows[rows.length - 1].note();
+}
+
 function describeContext({ userSteps, companionSteps, result, recentDays }) {
     const diff = (companionSteps ?? 0) - (userSteps ?? 0);
     let standing;
@@ -190,9 +217,12 @@ function describeContext({ userSteps, companionSteps, result, recentDays }) {
 
 /** Only used when nothing prompted the message — a scheduled slot, not a reply. */
 function describeInstruction({ group, slot, lowSteps }) {
+    const voice = isPlayful(group) ? 'playful' : 'neutral';
+    if (lowSteps) return LOW_STEPS_NOTE[voice];
+    const varied = slot === 'morning' || slot === 'midday';
     return [
         slotGoal(group, slot),
-        lowSteps ? lowStepsNote(group, slot) : null,
+        varied ? pickFlavour(voice) : null,
     ].filter(Boolean).join(' ');
 }
 
@@ -236,15 +266,15 @@ const FALLBACK_RESULT = {
 
 function fallbackMessage({ group, slot, userSteps, companionSteps, result, lowSteps }) {
     const voice = isPlayful(group) ? 'playful' : 'neutral';
+    if (lowSteps) return FALLBACK_LOW_STEPS[voice];
     if (slot === 'morning') return FALLBACK_MORNING[voice];
     if (slot === 'evening' || slot === 'results') {
         const who = FALLBACK_RESULT[voice][result ?? 'tie'];
         const reflect = voice === 'playful'
             ? 'Time for your evening reflection.'
             : 'Please complete your evening reflection.';
-        return lowSteps ? `${who} ${reflect} ${FALLBACK_LOW_STEPS[voice]}` : `${who} ${reflect}`;
+        return `${who} ${reflect}`;
     }
-    if (lowSteps) return FALLBACK_LOW_STEPS[voice];
     const diff = (companionSteps ?? 0) - (userSteps ?? 0);
     if (diff > 0) {
         return voice === 'playful'
