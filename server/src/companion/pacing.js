@@ -26,14 +26,21 @@ const DEFAULT_CONFIG = {
     maxPacePerTick: 400,
     maxCatchUpPerTick: 120,
     idleChunkChance: 0.55,
+    restGap: 120,
+    idleStepsPerTick: 40,
+    restFloor: 0,
+    idleGraceMin: 45,
+    idleDriftPerHour: 60,
+    idleTargetCap: 70,
     wanderAmpSlow: 90,
     wanderPeriodSlow: 150,
     wanderAmpFast: 45,
     wanderPeriodFast: 50,
     burstHourSteps: 700,
     burstMultiple: 2,
-    burstBias: -600,
-    burstHoldMin: 180,
+    burstBias: -750,
+    burstHoldMin: 240,
+    burstFullHoldMin: 90,
     endgameStartMin: 19 * 60,
     endgameWinGap: 200,
     endgameWinStretch: 1200,
@@ -41,9 +48,9 @@ const DEFAULT_CONFIG = {
     endgameLossStretch: 400,
     creditStepWeight: 0.95,
     creditBurstWeight: 0.25,
-    burstNorm: 2500,
-    winCredit: 1.0,
-    lossCredit: 0.9,
+    burstNorm: 2000,
+    winCredit: 1.05,
+    lossCredit: 1.0,
     baselineAlpha: 0.4,
     defaultUsual: 8000,
 };
@@ -236,7 +243,8 @@ function adaptivePlan({ participantId, dateLocal, userHourly, baseline }, cfg = 
     const plan = emptyDay();
     let user = 0;
     let companion = 0;
-    let pace = 0;
+    let pace = usual / (GA_HOUR_WEIGHTS.length * perHour);
+    let idleFor = 0;
     let burstSteps = 0;
     let burstAt = null;
 
@@ -251,12 +259,25 @@ function adaptivePlan({ participantId, dateLocal, userHourly, baseline }, cfg = 
         const nextUser = user + increment;
         const gap = companion - user;
 
+        const awake = m + step > cfg.dayStartMin;
+        idleFor = awake && increment < cfg.idleStepsPerTick ? idleFor + step : 0;
+
         let target =
+            cfg.restGap +
             cfg.wanderAmpSlow * Math.sin((2 * Math.PI * m) / cfg.wanderPeriodSlow + phaseSlow) +
             cfg.wanderAmpFast * Math.sin((2 * Math.PI * m) / cfg.wanderPeriodFast + phaseFast);
 
-        if (burstAt !== null && m - burstAt < cfg.burstHoldMin) {
-            target += cfg.burstBias * (1 - (m - burstAt) / cfg.burstHoldMin);
+        const holding = burstAt !== null && m - burstAt < cfg.burstHoldMin;
+        if (holding) {
+            const held = m - burstAt;
+            const fade = Math.max(1, cfg.burstHoldMin - cfg.burstFullHoldMin);
+            target += cfg.burstBias * clamp(1 - (held - cfg.burstFullHoldMin) / fade, 0, 1);
+        } else if (idleFor > 0) {
+            const drift =
+                idleFor > cfg.idleGraceMin
+                    ? (cfg.idleDriftPerHour * (idleFor - cfg.idleGraceMin)) / 60
+                    : 0;
+            target = Math.max(target + Math.min(drift, cfg.idleTargetCap), cfg.restFloor);
         }
 
         if (m >= cfg.endgameStartMin) {
@@ -277,7 +298,6 @@ function adaptivePlan({ participantId, dateLocal, userHourly, baseline }, cfg = 
 
         target = clamp(target, -cfg.maxTrail, cfg.maxLead);
 
-        const awake = m + step > cfg.dayStartMin;
         const open =
             m >= cfg.endgameStartMin ||
             seededUnit(hashStr(`${seed}:tick${m}`)) < cfg.idleChunkChance;

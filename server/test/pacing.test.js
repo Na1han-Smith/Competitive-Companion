@@ -36,6 +36,18 @@ function shapedDay(steps, shape) {
     return weights.map((w) => (w > 0 ? Math.round((steps * w) / sum) : 0));
 }
 
+function sedentaryDay(perHour = 120) {
+    const day = new Array(24).fill(0);
+    for (let h = 7; h <= 20; h++) day[h] = perHour;
+    return day;
+}
+
+function withRealWalk(day, hour = 13, steps = 1400) {
+    const out = day.slice();
+    out[hour] = steps;
+    return out;
+}
+
 function walk(plan, userHourly, untilHour = 21) {
     const gaps = [];
     let companion = 0;
@@ -140,18 +152,72 @@ console.log('\nGB/GC — the gap moves on its own');
         worst = Math.max(worst, repeats);
     }
     ok('the gap is never the same for 3 hours running', worst < 3);
-    ok('the gap both leads and trails during the day',
-        Math.max(...active) > 0 && Math.min(...active) < 0);
-    ok('the companion is not pinned to a fixed lead', new Set(active).size > active.length / 2);
+    ok('the gap keeps moving rather than holding a fixed lead',
+        new Set(active).size > active.length / 2);
+    ok('and it is not pinned to the band edge',
+        active.filter((g) => g === cfg.maxLead).length < active.length / 3);
 }
 
-console.log('\nGB/GC — a standing-still user still gets chased');
+console.log('\nGB/GC — sitting still never pays');
 {
     const idle = new Array(24).fill(0);
     const plan = adaptivePlan({ participantId: 'idle', dateLocal: '2026-08-27', userHourly: idle, baseline: 8000 }, cfg);
     const { companion } = walk(plan, idle);
     ok('the companion keeps walking while the user does not', companion > 0);
     ok('but never further than maxLead', companion <= cfg.maxLead);
+
+    let worstLead = 0;
+    let neverAhead = 0;
+    const seeds = 40;
+    for (let i = 0; i < seeds; i++) {
+        for (const perHour of [0, 60, 120]) {
+            const lazy = sedentaryDay(perHour);
+            const plan = adaptivePlan({ participantId: 'lazy' + i, dateLocal: '2026-08-2' + (i % 9), userHourly: lazy, baseline: 8000 }, cfg);
+            const gaps = walk(plan, lazy).gaps.slice(7, 21);
+            worstLead = Math.min(worstLead, Math.min(...gaps));
+            if (gaps[gaps.length - 1] <= 0) neverAhead++;
+        }
+    }
+    ok('a barely-moving user never really takes the lead (worst ' + -worstLead + ')', -worstLead <= 60);
+    ok('and the companion finishes ahead on every sedentary day', neverAhead === 0);
+
+    const lazy = sedentaryDay();
+    const lazyPlan = adaptivePlan({ participantId: 'lazy', dateLocal: '2026-08-27', userHourly: lazy, baseline: 8000 }, cfg);
+    const gaps = walk(lazyPlan, lazy).gaps.slice(7, 21);
+    ok('the lead is not a flat line', new Set(gaps).size > gaps.length / 2);
+    ok('and it does not weld to the band edge',
+        gaps.filter((g) => g === cfg.maxLead).length < gaps.length / 3);
+}
+
+console.log('\nGB/GC — the companion leads most of the day unless you earn it');
+{
+    const share = (day, pid, baseline) => {
+        const plan = adaptivePlan({ participantId: pid, dateLocal: '2026-08-28', userHourly: day, baseline }, cfg);
+        const gaps = walk(plan, day).gaps.slice(7, 21);
+        return gaps.filter((g) => g > 0).length / gaps.length;
+    };
+    for (const steps of [1500, 3000, 5000, 6500, 8000]) {
+        const ahead = share(shapedDay(steps), 'ahead' + steps, 8000);
+        assert.ok(ahead >= 0.6, steps + ' leaves the companion ahead only ' + Math.round(ahead * 100) + '% of the day');
+    }
+    ok('at or below your usual level the companion is ahead most of the day', true);
+    ok('a big day flips that', share(shapedDay(12000), 'big', 8000) < 0.4);
+}
+
+console.log('\nGB/GC — a real walk buys a long lead');
+{
+    const day = withRealWalk(sedentaryDay(), 13, 1400);
+    const plan = adaptivePlan({ participantId: 'reward', dateLocal: '2026-08-28', userHourly: day, baseline: 8000 }, cfg);
+    const gaps = walk(plan, day).gaps;
+    ok('the walk itself takes the lead', gaps[13] < -400);
+    const held = [14, 15, 16].filter((h) => gaps[h] < 0).length;
+    ok('the lead survives at least two more hours', held >= 2);
+    ok('and the companion eventually reels it back in', gaps[20] > 0);
+
+    const morning = withRealWalk(sedentaryDay(), 8, 1400);
+    const morningPlan = adaptivePlan({ participantId: 'reward', dateLocal: '2026-08-28', userHourly: morning, baseline: 8000 }, cfg);
+    const morningGaps = walk(morningPlan, morning).gaps;
+    ok('a morning walk works the same way', morningGaps[8] < -400 && morningGaps[10] < 0);
 }
 
 console.log('\nGB/GC — effort earns the lead');
@@ -178,10 +244,10 @@ console.log('\nGB/GC — the result is earned');
         const { companion, user: walked } = walk(plan, user);
         return walked - companion;
     };
-    for (const steps of [2000, 3000, 4000, 5000, 6000, 7000]) {
+    for (const steps of [1500, 2000, 3000, 4000, 5000, 6000, 7000, 8000]) {
         assert.ok(outcome(steps, 'low' + steps) < 0, steps + ' should not beat the companion');
     }
-    ok('every well-below-baseline day loses', true);
+    ok('a day at or below your usual level does not beat the companion', true);
 
     for (const steps of [9000, 10000, 12000, 16000, 25000]) {
         assert.ok(outcome(steps, 'high' + steps) > 0, steps + ' should beat the companion');
@@ -189,22 +255,23 @@ console.log('\nGB/GC — the result is earned');
     ok('every clearly-above-baseline day wins', true);
     ok('a big day wins by a visible margin', outcome(14000, 'r3') > 300);
 
-    let wins = 0;
-    const days = 60;
-    for (let i = 0; i < days; i++) {
-        if (outcome(6400 + ((i * 37) % 100) * 36, 'w' + i) > 0) wins++;
+    for (let i = 0; i < 10; i++) {
+        const own = 6500 + i * 400;
+        assert.ok(outcome(own, 'lvl' + i, own) < 0, own + ' at its own baseline should not win');
     }
-    const rate = wins / days;
-    ok('the user wins a fair share of typical days (' + Math.round(rate * 100) + '%)',
-        rate >= 0.35 && rate <= 0.7);
+    ok('coasting at your own usual level never wins', true);
 
-    let level = 0;
-    for (let i = 0; i < 40; i++) {
-        const own = 7000 + (i % 5) * 500;
-        if (outcome(own, 'lvl' + i, own) > 0) level++;
-    }
-    ok('walking your own usual amount is close to a coin flip (' + Math.round((level / 40) * 100) + '%)',
-        level / 40 >= 0.3 && level / 40 <= 0.7);
+    const walked = (day, pid, baseline) => {
+        const plan = adaptivePlan({ participantId: pid, dateLocal: '2026-08-29', userHourly: day, baseline }, cfg);
+        const r = walk(plan, day);
+        return r.user - r.companion;
+    };
+    const usual = shapedDay(8000);
+    const usualPlusWalk = usual.slice();
+    usualPlusWalk[13] += 900;
+    usualPlusWalk[15] = Math.max(0, usualPlusWalk[15] - 900);
+    ok('a usual day with one real walk in it wins', walked(usualPlusWalk, 'walked', 8000) > 0);
+    ok('the same steps spread evenly do not', walked(usual, 'walked', 8000) < 0);
 }
 
 console.log('\nGB/GC — replay is stable');
