@@ -10,7 +10,7 @@ const GA_HOUR_WEIGHTS = [
 ];
 
 const DEFAULT_CONFIG = {
-    gaTarget: 8000,
+    gaTarget: 5000,
     gaNoise: 500,
     dayStartMin: 6 * 60,
     dayEndMin: RESULT_LOCK_MIN,
@@ -24,7 +24,8 @@ const DEFAULT_CONFIG = {
     lambda: 0.3,
     rateAlpha: 0.25,
     maxPacePerTick: 400,
-    maxCatchUpPerTick: 120,
+    maxCatchUpPerTick: 70,
+    catchUpTaperMin: 17 * 60,
     idleChunkChance: 0.55,
     restGap: 120,
     idleStepsPerTick: 40,
@@ -36,23 +37,25 @@ const DEFAULT_CONFIG = {
     wanderPeriodSlow: 150,
     wanderAmpFast: 45,
     wanderPeriodFast: 50,
-    burstHourSteps: 700,
+    burstMinSteps: 900,
+    burstMaxSteps: 1300,
     burstMultiple: 2,
     burstBias: -750,
-    burstHoldMin: 240,
-    burstFullHoldMin: 90,
-    endgameStartMin: 19 * 60,
+    burstHoldMin: 360,
+    burstFullHoldMin: 150,
+    endgameStartMin: 17 * 60 + 30,
     endgameWinGap: 200,
     endgameWinStretch: 1200,
     endgameLossGap: 60,
     endgameLossStretch: 400,
+    projectionCap: 1.15,
     creditStepWeight: 0.95,
     creditBurstWeight: 0.25,
     burstNorm: 2000,
     winCredit: 1.05,
     lossCredit: 1.0,
     baselineAlpha: 0.4,
-    defaultUsual: 8000,
+    defaultUsual: 5000,
 };
 
 function seededUnit(seed) {
@@ -234,9 +237,10 @@ function adaptivePlan({ participantId, dateLocal, userHourly, baseline }, cfg = 
     const phaseSlow = seededUnit(hashStr(`${seed}:wander-slow`)) * Math.PI * 2;
     const phaseFast = seededUnit(hashStr(`${seed}:wander-fast`)) * Math.PI * 2;
     const usual = baseline > 0 ? baseline : cfg.defaultUsual;
-    const burstThreshold = Math.max(
-        cfg.burstHourSteps,
-        (cfg.burstMultiple * usual) / GA_HOUR_WEIGHTS.length
+    const burstThreshold = clamp(
+        (cfg.burstMultiple * usual) / GA_HOUR_WEIGHTS.length,
+        cfg.burstMinSteps,
+        cfg.burstMaxSteps
     );
     const step = cfg.tickMin;
     const perHour = 60 / step;
@@ -247,6 +251,7 @@ function adaptivePlan({ participantId, dateLocal, userHourly, baseline }, cfg = 
     let idleFor = 0;
     let burstSteps = 0;
     let burstAt = null;
+    let earnedWin = false;
 
     for (let m = 0; m < cfg.dayEndMin; m += step) {
         const h = Math.floor(m / 60);
@@ -280,39 +285,56 @@ function adaptivePlan({ participantId, dateLocal, userHourly, baseline }, cfg = 
             target = Math.max(target + Math.min(drift, cfg.idleTargetCap), cfg.restFloor);
         }
 
-        if (m >= cfg.endgameStartMin) {
-            const projected = nextUser / Math.max(0.5, profileFraction(m));
+        let resolve = 0;
+        if (m >= cfg.catchUpTaperMin) {
+            const projected = Math.min(
+                nextUser / Math.max(0.5, profileFraction(m)),
+                nextUser * cfg.projectionCap
+            );
             const credit =
                 cfg.creditStepWeight * (projected / usual) +
                 cfg.creditBurstWeight * Math.min(1, burstSteps / cfg.burstNorm);
-            const resolve = endgameGap(credit, cfg);
-            if (resolve !== 0) {
-                const blend = clamp(
-                    (m - cfg.endgameStartMin) / Math.max(1, cfg.dayEndMin - cfg.endgameStartMin),
-                    0,
-                    1
-                );
-                target = target * (1 - blend) + resolve * blend;
-            }
+            resolve = endgameGap(credit, cfg);
+            if (resolve < 0) earnedWin = true;
+            if (earnedWin) resolve = Math.min(resolve, -cfg.endgameWinGap);
+        }
+
+        if (m >= cfg.endgameStartMin && resolve !== 0) {
+            const blend = clamp(
+                (m - cfg.endgameStartMin) / Math.max(1, cfg.dayEndMin - cfg.endgameStartMin),
+                0,
+                1
+            );
+            target = target * (1 - blend) + resolve * blend;
+            if (resolve < 0) target = Math.min(target, gap);
         }
 
         target = clamp(target, -cfg.maxTrail, cfg.maxLead);
+
+        let catchUp = cfg.maxCatchUpPerTick;
+        if (m >= cfg.catchUpTaperMin && resolve <= 0) {
+            const done = clamp(
+                (m - cfg.catchUpTaperMin) / Math.max(1, cfg.dayEndMin - cfg.catchUpTaperMin),
+                0,
+                1
+            );
+            catchUp *= 1 - done;
+        }
 
         const open =
             m >= cfg.endgameStartMin ||
             seededUnit(hashStr(`${seed}:tick${m}`)) < cfg.idleChunkChance;
         const pull = awake && open ? (cfg.lambda / cfg.idleChunkChance) * (target - gap) : 0;
         const cruise = Math.min(pace, cfg.maxPacePerTick);
-        const moved = awake
-            ? Math.max(0, cruise + clamp(pull, -cruise, cfg.maxCatchUpPerTick))
-            : 0;
+        const moved = awake ? Math.max(0, cruise + clamp(pull, -cruise, catchUp)) : 0;
         pace += cfg.rateAlpha * (increment - pace);
 
         const roundedUser = Math.round(nextUser);
         const desired = nextUser + target;
         let advanced = companion + moved;
-        if (gap < target) advanced = Math.min(advanced, desired);
-        else if (gap > target) advanced = Math.max(advanced, desired);
+        const protectLead = gap < 0 || (m >= cfg.catchUpTaperMin && resolve <= 0);
+        if (gap <= target) advanced = Math.min(advanced, desired);
+        else if (protectLead) advanced = Math.min(advanced, companion + increment);
 
         let next = clamp(
             Math.round(advanced),

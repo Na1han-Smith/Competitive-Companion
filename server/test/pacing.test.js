@@ -62,6 +62,8 @@ function walk(plan, userHourly, untilHour = 21) {
 
 console.log('\nGA — predetermined, independent of the user');
 {
+    ok('the static daily target is 5000', cfg.gaTarget === 5000);
+
     const d1 = gaDailyTarget(1, 'p1', cfg);
     const d10 = gaDailyTarget(10, 'p1', cfg);
     ok('day-1 target within noise of gaTarget', Math.abs(d1 - cfg.gaTarget) <= cfg.gaNoise);
@@ -206,18 +208,56 @@ console.log('\nGB/GC — the companion leads most of the day unless you earn it'
 
 console.log('\nGB/GC — a real walk buys a long lead');
 {
-    const day = withRealWalk(sedentaryDay(), 13, 1400);
+    const day = withRealWalk(sedentaryDay(), 13, 1100);
     const plan = adaptivePlan({ participantId: 'reward', dateLocal: '2026-08-28', userHourly: day, baseline: 8000 }, cfg);
     const gaps = walk(plan, day).gaps;
-    ok('the walk itself takes the lead', gaps[13] < -400);
-    const held = [14, 15, 16].filter((h) => gaps[h] < 0).length;
-    ok('the lead survives at least two more hours', held >= 2);
-    ok('and the companion eventually reels it back in', gaps[20] > 0);
+    ok('ten minutes of walking takes the lead', gaps[13] < -400);
+    ok('the lead survives four more hours', [14, 15, 16, 17].every((h) => gaps[h] < 0));
+    ok('it is still worth something after three', gaps[16] < -200);
+    ok('but an otherwise empty day is still the companion\'s', gaps[20] > 0);
 
-    const morning = withRealWalk(sedentaryDay(), 8, 1400);
+    const morning = withRealWalk(sedentaryDay(), 8, 1100);
     const morningPlan = adaptivePlan({ participantId: 'reward', dateLocal: '2026-08-28', userHourly: morning, baseline: 8000 }, cfg);
     const morningGaps = walk(morningPlan, morning).gaps;
-    ok('a morning walk works the same way', morningGaps[8] < -400 && morningGaps[10] < 0);
+    ok('a morning walk works the same way', morningGaps[8] < -400 && morningGaps[11] < 0);
+
+    const quiet = sedentaryDay();
+    const quietPlan = adaptivePlan({ participantId: 'reward', dateLocal: '2026-08-28', userHourly: quiet, baseline: 8000 }, cfg);
+    ok('and pottering about does not count as a walk',
+        Math.min(...walk(quietPlan, quiet).gaps.slice(7, 21)) >= 0);
+}
+
+console.log('\nGB/GC — a lead earned by evening cannot be taken back');
+{
+    const finishedBy = (lastHour, pid) => {
+        const weights = [0, 0, 0, 0, 0, 0, 1, 3, 5, 3, 2, 3, 5, 4, 2, 3, 4, 5, 4, 4, 3, 0, 0, 0]
+            .map((w, h) => (h > lastHour ? 0 : w));
+        const sum = total(weights);
+        const day = weights.map((w) => (w > 0 ? Math.round((9500 * w) / sum) : 0));
+        const plan = adaptivePlan({ participantId: pid, dateLocal: '2026-08-30', userHourly: day, baseline: 8000 }, cfg);
+        return walk(plan, day).gaps;
+    };
+
+    let lost = 0;
+    let clawed = 0;
+    for (let i = 0; i < 20; i++) {
+        for (const last of [17, 18, 19]) {
+            const gaps = finishedBy(last, 'p' + i + last);
+            if (gaps[20] >= 0) lost++;
+            if (gaps[20] > gaps[last] + 20) clawed++;
+        }
+    }
+    ok('a good day finished early is never lost in the evening', lost === 0);
+    ok('and the companion never claws the lead back after the user stops', clawed === 0);
+
+    const stopsAtSix = finishedBy(17, 'six');
+    ok('the margin at 9pm is the margin the user had at 6pm',
+        Math.abs(stopsAtSix[20] - stopsAtSix[17]) < 60);
+
+    const lazy = withRealWalk(sedentaryDay(), 18, 1100);
+    const lazyPlan = adaptivePlan({ participantId: 'lateWalk', dateLocal: '2026-08-30', userHourly: lazy, baseline: 8000 }, cfg);
+    ok('but a single late walk does not steal a day you did not earn',
+        walk(lazyPlan, lazy).gaps[20] > 0);
 }
 
 console.log('\nGB/GC — effort earns the lead');
@@ -232,8 +272,10 @@ console.log('\nGB/GC — effort earns the lead');
     const gapA = walk(a, steady).gaps[10];
     const gapB = walk(b, burst).gaps[10];
     ok('an hour of real walking buys ground on the companion', gapB < gapA - 200);
-    ok('the burst lead is still there an hour later', walk(b, burst).gaps[11] < gapA);
-    ok('the companion closes the burst lead back down afterwards', walk(b, burst).gaps[14] > gapB + 500);
+    const after = walk(b, burst).gaps;
+    ok('the burst lead is still there an hour later', after[11] < gapA);
+    ok('and most of it survives four hours', after[14] < gapB + 500);
+    ok('the companion only reels it in by evening', after[20] > 0);
 }
 
 console.log('\nGB/GC — the result is earned');

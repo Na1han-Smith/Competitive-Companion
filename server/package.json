@@ -7,7 +7,8 @@
     "start": "node server.js",
     "snapshot": "bash scripts/snapshot.sh",
     "snapshot:query": "bash scripts/snapshot.sh --query",
-    "test": "node test/pacing.test.js"
+    "test": "node test/pacing.test.js",
+    "preview": "node scripts/preview-pacing.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.8.1",
