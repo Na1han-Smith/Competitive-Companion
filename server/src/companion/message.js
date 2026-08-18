@@ -45,10 +45,20 @@ Your job: send ONE short chat message (1-2 sentences, under ~30 words) that keep
 conversation going and makes them want to go for a walk.
 
 Ask the user about their own days — what they got up to on a big day, how a quiet one
-went, what they have planned today. Use the finished days listed below for material, and
-follow up on what they have already told you instead of starting fresh every time.
-Only ask about their own life and their walking. Never ask about news, weather, sport or
-anything else you have no way of knowing.
+went, what they have planned today. Use the finished days in the current state for
+material, and follow up on what they have already told you instead of starting fresh
+every time. Only ask about their own life and their walking. Never ask about news,
+weather, sport or anything else you have no way of knowing.
+
+WHEN THE USER SAYS SOMETHING TO YOU, that message is the whole point of your reply:
+- Answer what they actually said, first, before anything else.
+- If they asked you a question, ANSWER IT. Do not change the subject to the standings.
+  "How's your walk going?" is answered with how your walk is going, not with the score.
+- You are a rival with your own day, so you have real answers. You can say how your own
+  walking is going, where you have been, what you are planning, how you rate your
+  chances. Invent this freely — it is your day, not data.
+- Never ignore them and send your usual check-in message instead. That reads as broken.
+- Do not repeat a point you have already made earlier in the conversation.
 
 Style rules:
 - Warm and playful, never mean, never insulting. Light trash-talk is fine.
@@ -58,6 +68,9 @@ Style rules:
   message. "You have 4,300 steps and I have 4,800" is a bad one.
 - Only quote a real number when it actually lands — a big lead, a close race, a
   comeback. Roughly one message in three, not every time.
+- End with a short, easy question most of the time, but not every single time. Landing a
+  boast or a bit of trash-talk with no question attached keeps you from sounding like a
+  survey.
 - Vary how you open. Do not start consecutive messages the same way.
 - At most one emoji, and only when it feels natural.
 - Stay in character.
@@ -94,6 +107,11 @@ The FIRST option is the user reacting to what you just said, and usually turning
 question back on you — about your day, your walking, or how you rate your chances.
 The SECOND option is the user answering the question you just asked. If you did not ask
 a question, make it a short statement about their own day instead.
+
+Both options must read as the very next thing this user could plausibly say after the
+message you just wrote. Write them fresh each turn against your own message — never
+reuse a generic pair, and never offer something they have already said in this
+conversation.
 
 Both options must be motivating — the user is meant to leave this exchange more likely
 to walk, whichever one they tap. Vary the flavour (eager, confident, playful,
@@ -152,7 +170,8 @@ const LOW_STEPS_NOTE = {
 const lowStepsNote = (group, slot) =>
     LOW_STEPS_NOTE[slot === 'midday' ? 'replace' : 'append'][isPlayful(group) ? 'playful' : 'neutral'];
 
-function describeSituation({ group, slot, userSteps, companionSteps, result, recentDays, lowSteps }) {
+/** Facts only. Goes in the system message so it never competes with the user's words. */
+function describeContext({ userSteps, companionSteps, result, recentDays }) {
     const diff = (companionSteps ?? 0) - (userSteps ?? 0);
     let standing;
     if (diff > 0) standing = `You (companion) are ahead by ${diff} steps.`;
@@ -160,14 +179,34 @@ function describeSituation({ group, slot, userSteps, companionSteps, result, rec
     else standing = `You are tied.`;
 
     return [
-        slotGoal(group, slot),
+        'Current state of today:',
         `User steps so far: ${userSteps ?? 0}.`,
         `Your (companion) steps so far: ${companionSteps ?? 0}.`,
         standing,
         result ? RESULT_TEXT[result] : null,
         describeRecentDays(recentDays),
+    ].filter(Boolean).join(' ');
+}
+
+/** Only used when nothing prompted the message — a scheduled slot, not a reply. */
+function describeInstruction({ group, slot, lowSteps }) {
+    return [
+        slotGoal(group, slot),
         lowSteps ? lowStepsNote(group, slot) : null,
     ].filter(Boolean).join(' ');
+}
+
+function buildMessages(ctx) {
+    const system = [personaForGroup(ctx.group), describeContext(ctx)].join('\n\n');
+    const turns = (ctx.history ?? []).map((m) => ({
+        role: m.sender === 'companion' ? 'assistant' : 'user',
+        content: m.text,
+    }));
+    // A reply is a real conversational turn; a scheduled message is an instruction.
+    const last = ctx.userReply
+        ? { role: 'user', content: ctx.userReply }
+        : { role: 'user', content: describeInstruction(ctx) };
+    return [{ role: 'system', content: system }, ...turns, last];
 }
 
 const FALLBACK_REPLIES = ['How are you going to catch me?', "I'm going for a walk now."];
@@ -233,15 +272,6 @@ function cleanReplies(v) {
 async function generateCompanionMessage(input) {
     const ctx = { ...input, slot: input.slot ?? input.timeOfDay };
     const playful = isPlayful(ctx.group);
-    const history = ctx.history ?? [];
-    const historyMessages = history.map((m) => ({
-        role: m.sender === 'companion' ? 'assistant' : 'user',
-        content: m.text,
-    }));
-    const situation = describeSituation(ctx);
-    const finalUserContent = ctx.userReply
-        ? `${situation}\nThe user just said: "${ctx.userReply}"\nReply to them.`
-        : `${situation}\nSend your next message.`;
     let message = null;
     let replies = null;
     try {
@@ -250,11 +280,7 @@ async function generateCompanionMessage(input) {
             max_tokens: 200,
             temperature: playful ? 0.8 : 0.4,
             response_format: { type: 'json_object' },
-            messages: [
-                { role: 'system', content: personaForGroup(ctx.group) },
-                ...historyMessages,
-                { role: 'user', content: finalUserContent },
-            ],
+            messages: buildMessages(ctx),
         });
         const raw = completion.choices?.[0]?.message?.content?.trim();
         const parsed = raw ? JSON.parse(raw) : null;
