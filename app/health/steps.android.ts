@@ -1,7 +1,6 @@
 import { Linking } from "react-native";
 import {
     aggregateGroupByDuration,
-    aggregateGroupByPeriod,
     getSdkStatus,
     initialize,
     openHealthConnectSettings,
@@ -10,10 +9,6 @@ import {
 } from "react-native-health-connect";
 import { localDate, startOfDayAgo } from "./localDate";
 import type { DailySteps } from "./steps";
-
-export function isStepModuleLinked() {
-    return typeof getSdkStatus === "function";
-}
 
 export async function isStepsAvailable() {
     return (await getSdkStatus()) === SdkAvailabilityStatus.SDK_AVAILABLE;

@@ -65,96 +65,96 @@ export default function InfoScreen() {
         : HOW_TO_USE;
 
     return (
-            <ScrollView
-                contentContainerStyle={[
-                    styles.content,
-                    { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 },
-                ]}
-            >
-                {!enrolled ? (
-                    <View style={styles.card}>
-                        <TextInput
-                            style={styles.input}
-                            value={nickname}
-                            onChangeText={setNickname}
-                            placeholder="Nickname"
-                            autoCapitalize="none"
-                        />
-                        <TextInput
-                            style={styles.input}
-                            value={password}
-                            onChangeText={setPassword}
-                            placeholder="Group password"
-                            autoCapitalize="none"
-                            secureTextEntry
-                        />
-                        <TouchableOpacity style={styles.button} onPress={onEnroll} disabled={busy}>
-                            {busy ? (
-                                <ActivityIndicator color="#ffffff" />
-                            ) : (
-                                <Text style={styles.buttonText}>Enrol</Text>
-                            )}
-                        </TouchableOpacity>
-                        {error ? <Text style={styles.error}>{error}</Text> : null}
-                    </View>
-                ) : (
-                    <View style={styles.card}>
-                        <Text style={styles.enrolled}>
-                            ✓ You&#39;re in: {" "}
-                            <Text style={styles.enrolledValue}>Group {group!.slice(1)}</Text>
-                        </Text>
-                        <Text style={styles.enrolled}>
-                            ✓ Nickname: {" "}
-                            <Text style={styles.enrolledValue}>{enrolment!.nickname}</Text>
-                        </Text>
-                    </View>
-                )}
-
+        <ScrollView
+            contentContainerStyle={[
+                styles.content,
+                { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 },
+            ]}
+        >
+            {!enrolled ? (
                 <View style={styles.card}>
-                    <Text style={styles.heading}>Using The App</Text>
-                    {bullets.map((line) => (
-                        <View key={line} style={styles.bulletRow}>
-                            <Text style={styles.bullet}>{"•"}</Text>
-                            <Text style={styles.bulletText}>{line}</Text>
-                        </View>
-                    ))}
-                </View>
-
-                <View style={styles.card}>
-                    <Text style={styles.heading}>Step Data</Text>
-                    <Text style={styles.bulletText}>
-                        Companion needs permission to read your step count.
-                    </Text>
-
-                    <TouchableOpacity
-                        style={styles.button}
-                        onPress={() => void openStepSettings()}
-                    >
-                        <Text style={styles.buttonText}>
-                            {Platform.OS === "android"
-                                ? "Open Health Connect settings"
-                                : "Open Health settings"}
-                        </Text>
+                    <TextInput
+                        style={styles.input}
+                        value={nickname}
+                        onChangeText={setNickname}
+                        placeholder="Nickname"
+                        autoCapitalize="none"
+                    />
+                    <TextInput
+                        style={styles.input}
+                        value={password}
+                        onChangeText={setPassword}
+                        placeholder="Group password"
+                        autoCapitalize="none"
+                        secureTextEntry
+                    />
+                    <TouchableOpacity style={styles.button} onPress={onEnroll} disabled={busy}>
+                        {busy ? (
+                            <ActivityIndicator color="#ffffff" />
+                        ) : (
+                            <Text style={styles.buttonText}>Enrol</Text>
+                        )}
                     </TouchableOpacity>
-
-                    <Text style={styles.note}>{SETTINGS_HINT}</Text>
-                    {stepsError ? <Text style={styles.error}>{stepsError}</Text> : null}
+                    {error ? <Text style={styles.error}>{error}</Text> : null}
                 </View>
-
+            ) : (
                 <View style={styles.card}>
-                    <Text style={styles.heading}>Notifications</Text>
-                    <Text style={styles.bulletText}>
-                        Companion would like to send you notifications.
+                    <Text style={styles.enrolled}>
+                        ✓ You&#39;re in: {" "}
+                        <Text style={styles.enrolledValue}>Group {group!.slice(1)}</Text>
                     </Text>
-
-                    <TouchableOpacity
-                        style={styles.button}
-                        onPress={() => void openNotificationSettings()}
-                    >
-                        <Text style={styles.buttonText}>Notification settings</Text>
-                    </TouchableOpacity>
+                    <Text style={styles.enrolled}>
+                        ✓ Nickname: {" "}
+                        <Text style={styles.enrolledValue}>{enrolment!.nickname}</Text>
+                    </Text>
                 </View>
-            </ScrollView>
+            )}
+
+            <View style={styles.card}>
+                <Text style={styles.heading}>Using The App</Text>
+                {bullets.map((line) => (
+                    <View key={line} style={styles.bulletRow}>
+                        <Text style={styles.bullet}>{"•"}</Text>
+                        <Text style={styles.bulletText}>{line}</Text>
+                    </View>
+                ))}
+            </View>
+
+            <View style={styles.card}>
+                <Text style={styles.heading}>Step Data</Text>
+                <Text style={styles.bulletText}>
+                    Companion needs permission to read your step count.
+                </Text>
+
+                <TouchableOpacity
+                    style={styles.button}
+                    onPress={() => void openStepSettings()}
+                >
+                    <Text style={styles.buttonText}>
+                        {Platform.OS === "android"
+                            ? "Open Health Connect settings"
+                            : "Open Health settings"}
+                    </Text>
+                </TouchableOpacity>
+
+                <Text style={styles.note}>{SETTINGS_HINT}</Text>
+                {stepsError ? <Text style={styles.error}>{stepsError}</Text> : null}
+            </View>
+
+            <View style={styles.card}>
+                <Text style={styles.heading}>Notifications</Text>
+                <Text style={styles.bulletText}>
+                    Companion would like to send you notifications.
+                </Text>
+
+                <TouchableOpacity
+                    style={styles.button}
+                    onPress={() => void openNotificationSettings()}
+                >
+                    <Text style={styles.buttonText}>Notification settings</Text>
+                </TouchableOpacity>
+            </View>
+        </ScrollView>
     );
 }
 

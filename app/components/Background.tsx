@@ -1,8 +1,8 @@
+import type { ReactNode } from "react";
 import { ImageBackground } from "expo-image";
 import { globalStyles } from "@/styles/global";
 
-// @ts-ignore
-export default function Background({ children }) {
+export default function Background({ children }: { children: ReactNode }) {
     return (
         <ImageBackground
             source={require("../assets/images/appBackground.png")}

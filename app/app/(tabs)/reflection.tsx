@@ -127,144 +127,144 @@ export default function ReflectionScreen() {
     }
 
     return (
-            <ScrollView
-                style={styles.screen}
-                contentContainerStyle={[
-                    styles.content,
-                    { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 },
-                ]}
-                showsVerticalScrollIndicator={false}
-            >
-                <View style={styles.headerCard}>
-                    <Text style={styles.title}>Evening Reflection</Text>
-                    <Text style={styles.tagline}>So… how did today treat you?</Text>
+        <ScrollView
+            style={styles.screen}
+            contentContainerStyle={[
+                styles.content,
+                { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 },
+            ]}
+            showsVerticalScrollIndicator={false}
+        >
+            <View style={styles.headerCard}>
+                <Text style={styles.title}>Evening Reflection</Text>
+                <Text style={styles.tagline}>So… how did today treat you?</Text>
 
-                    <View style={styles.legend}>
-                        {SCALE_LEGEND.map(([value, meaning]) => (
-                            <Text key={value} style={styles.legendText}>
-                                <Text style={styles.legendNumber}>{value}</Text> = {meaning}
-                            </Text>
-                        ))}
-                    </View>
-                </View>
-
-                {SCALE_QUESTIONS.map((q) => (
-                    <View key={q.id} style={styles.questionCard}>
-                        <Text style={styles.questionText}>
-                            {q.label}. {q.text}
+                <View style={styles.legend}>
+                    {SCALE_LEGEND.map(([value, meaning]) => (
+                        <Text key={value} style={styles.legendText}>
+                            <Text style={styles.legendNumber}>{value}</Text> = {meaning}
                         </Text>
+                    ))}
+                </View>
+            </View>
 
-                        <View style={styles.scaleRow}>
-                            {[1, 2, 3, 4, 5, 6, 7].map((value) => {
-                                const selected = scaleAnswers[q.id] === value;
-                                return (
-                                    <Pressable
-                                        key={value}
-                                        onPress={() =>
-                                            setScaleAnswers((prev) => ({ ...prev, [q.id]: value }))
-                                        }
-                                        style={[styles.scaleDot, selected && styles.scaleDotActive]}
-                                    >
-                                        <Text
-                                            style={[
-                                                styles.scaleDotText,
-                                                selected && styles.scaleDotTextActive,
-                                            ]}
-                                        >
-                                            {value}
-                                        </Text>
-                                    </Pressable>
-                                );
-                            })}
-                        </View>
-                    </View>
-                ))}
-
-                <View style={styles.questionCard}>
+            {SCALE_QUESTIONS.map((q) => (
+                <View key={q.id} style={styles.questionCard}>
                     <Text style={styles.questionText}>
-                        7. Were your steps today affected by factors outside the app?
+                        {q.label}. {q.text}
                     </Text>
-                    <View style={styles.optionsWrap}>
-                        {D7_OPTIONS.map((option) => {
-                            const selected = d7 === option;
+
+                    <View style={styles.scaleRow}>
+                        {[1, 2, 3, 4, 5, 6, 7].map((value) => {
+                            const selected = scaleAnswers[q.id] === value;
                             return (
                                 <Pressable
-                                    key={option}
-                                    onPress={() => setD7(option)}
-                                    style={[styles.chip, selected && styles.chipActive]}
+                                    key={value}
+                                    onPress={() =>
+                                        setScaleAnswers((prev) => ({ ...prev, [q.id]: value }))
+                                    }
+                                    style={[styles.scaleDot, selected && styles.scaleDotActive]}
                                 >
                                     <Text
-                                        style={[styles.chipText, selected && styles.chipTextActive]}
+                                        style={[
+                                            styles.scaleDotText,
+                                            selected && styles.scaleDotTextActive,
+                                        ]}
                                     >
-                                        {option}
+                                        {value}
                                     </Text>
                                 </Pressable>
                             );
                         })}
                     </View>
                 </View>
+            ))}
 
-                <View style={styles.questionCard}>
-                    <Text style={styles.questionText}>
-                        8. Which factors affected your step count today? Select all that apply.
-                    </Text>
-                    <View style={styles.optionsWrap}>
-                        {D8_OPTIONS.map((option) => {
-                            const selected = d8.includes(option);
-                            return (
-                                <Pressable
-                                    key={option}
-                                    onPress={() => toggleD8(option)}
-                                    style={[styles.chip, selected && styles.chipActive]}
+            <View style={styles.questionCard}>
+                <Text style={styles.questionText}>
+                    7. Were your steps today affected by factors outside the app?
+                </Text>
+                <View style={styles.optionsWrap}>
+                    {D7_OPTIONS.map((option) => {
+                        const selected = d7 === option;
+                        return (
+                            <Pressable
+                                key={option}
+                                onPress={() => setD7(option)}
+                                style={[styles.chip, selected && styles.chipActive]}
+                            >
+                                <Text
+                                    style={[styles.chipText, selected && styles.chipTextActive]}
                                 >
-                                    <Text
-                                        style={[styles.chipText, selected && styles.chipTextActive]}
-                                    >
-                                        {option}
-                                    </Text>
-                                </Pressable>
-                            );
-                        })}
-                    </View>
+                                    {option}
+                                </Text>
+                            </Pressable>
+                        );
+                    })}
                 </View>
+            </View>
 
-                <View style={styles.questionCard}>
-                    <Text style={styles.questionText}>
-                        9. Optional: Briefly explain how these factors affected your step count
-                        today.
+            <View style={styles.questionCard}>
+                <Text style={styles.questionText}>
+                    8. Which factors affected your step count today? Select all that apply.
+                </Text>
+                <View style={styles.optionsWrap}>
+                    {D8_OPTIONS.map((option) => {
+                        const selected = d8.includes(option);
+                        return (
+                            <Pressable
+                                key={option}
+                                onPress={() => toggleD8(option)}
+                                style={[styles.chip, selected && styles.chipActive]}
+                            >
+                                <Text
+                                    style={[styles.chipText, selected && styles.chipTextActive]}
+                                >
+                                    {option}
+                                </Text>
+                            </Pressable>
+                        );
+                    })}
+                </View>
+            </View>
+
+            <View style={styles.questionCard}>
+                <Text style={styles.questionText}>
+                    9. Optional: Briefly explain how these factors affected your step count
+                    today.
+                </Text>
+                <TextInput
+                    style={styles.textInput}
+                    value={d9}
+                    onChangeText={setD9}
+                    placeholder="Type your answer here…"
+                    placeholderTextColor="#8a6031"
+                    multiline
+                    maxLength={1000}
+                />
+            </View>
+
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+
+            <Pressable style={styles.submit} onPress={() => void onSubmit()} disabled={saving}>
+                {saving ? (
+                    <ActivityIndicator color="#ffffff" />
+                ) : (
+                    <Text style={styles.submitText}>
+                        {submitted ? "Update today's reflection" : "Submit"}
                     </Text>
-                    <TextInput
-                        style={styles.textInput}
-                        value={d9}
-                        onChangeText={setD9}
-                        placeholder="Type your answer here…"
-                        placeholderTextColor="#8a6031"
-                        multiline
-                        maxLength={1000}
-                    />
+                )}
+            </Pressable>
+
+            {submitted ? (
+                <View style={styles.savedBanner}>
+                    <Text style={styles.savedTitle}>Saved ✓</Text>
+                    <Text style={styles.savedText}>
+                        You can change your answers until the end of the day.
+                    </Text>
                 </View>
-
-                {error ? <Text style={styles.error}>{error}</Text> : null}
-
-                <Pressable style={styles.submit} onPress={() => void onSubmit()} disabled={saving}>
-                    {saving ? (
-                        <ActivityIndicator color="#ffffff" />
-                    ) : (
-                        <Text style={styles.submitText}>
-                            {submitted ? "Update today's reflection" : "Submit"}
-                        </Text>
-                    )}
-                </Pressable>
-
-                {submitted ? (
-                    <View style={styles.savedBanner}>
-                        <Text style={styles.savedTitle}>Saved ✓</Text>
-                        <Text style={styles.savedText}>
-                            You can change your answers until the end of the day.
-                        </Text>
-                    </View>
-                ) : null}
-            </ScrollView>
+            ) : null}
+        </ScrollView>
     );
 }
 

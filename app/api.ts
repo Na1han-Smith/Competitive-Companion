@@ -1,6 +1,5 @@
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
 
-export const apiBaseUrl = BASE;
 export const isApiConfigured = BASE.length > 0;
 
 /** True only when the request never landed — not for errors the server returned. */

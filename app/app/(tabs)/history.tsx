@@ -15,7 +15,7 @@ export default function HistoryScreen() {
 
     const { width, height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
-    const { styles } = getHomeLayoutStyles(width, height, insets.top, insets.bottom);
+    const { styles } = getHomeLayoutStyles(width, height, insets.top);
     const chartStyles = getChartStyles(width);
 
     const [graphSize, setGraphSize] = useState({ width: 0, height: 0 });

@@ -3,10 +3,6 @@
 
 export type DailySteps = { date: string; steps: number; hourly: number[] };
 
-export function isStepModuleLinked(): boolean {
-    return false;
-}
-
 export async function isStepsAvailable(): Promise<boolean> {
     return false;
 }
@@ -15,7 +11,7 @@ export async function requestStepPermission(): Promise<boolean> {
     return false;
 }
 
-export async function getDailySteps(days: number): Promise<DailySteps[]> {
+export async function getDailySteps(_days: number): Promise<DailySteps[]> {
     return [];
 }
 

@@ -11,7 +11,7 @@ import { router, useFocusEffect } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getHomeLayoutStyles } from "@/styles/global";
-import CompanionHeroCard from "../../components/CompanionHeroCard";
+import CompanionHeroCard from "@/components/CompanionHeroCard";
 import MessageBubbleCompanion from "@/components/MessageBubbleCompanion";
 import MessageBubbleUser from "@/components/MessageBubbleUser";
 import ReplyOptionsBox from "@/components/ReplyOptionsBox";
@@ -53,7 +53,7 @@ function slotNow(d = new Date()) {
 export default function HomeScreen() {
     const { width, height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
-    const { styles } = getHomeLayoutStyles(width, height, insets.top, insets.bottom);
+    const { styles } = getHomeLayoutStyles(width, height, insets.top);
 
     const {
         participantId,
@@ -103,6 +103,7 @@ export default function HomeScreen() {
         const next = [...new Set([...readIds, ...ids])];
         if (next.length !== readIds.length) persistRead(next);
     }, [messages, readIds, persistRead]);
+
     const [resultsMessage, setResultsMessage] = useState<string | null>(null);
     const resultsMode = new Date().getHours() >= RESULTS_HOUR && !reflectionDone;
 
@@ -239,72 +240,72 @@ export default function HomeScreen() {
     }
 
     return (
-            <View style={styles.screen}>
-                <View style={styles.playersContainer}>
-                    <CompanionHeroCard
-                        image={require("../../assets/images/companion.png")}
-                        companionSteps={today?.companion_steps ?? 0}
-                        companionHourly={today?.companion_hourly ?? null}
-                        playerSteps={todaySteps}
-                        hourlySteps={hourlySteps}
-                        companionWins={wins.companion}
-                        playerWins={wins.player}
-                        offline={!online}
-                        expanded={scoresOpen}
-                        onOpen={openScores}
-                        onClose={() => setScoresOpen(false)}
-                        resultsMode={resultsMode}
-                        resultsMessage={resultsMessage}
-                        onDismissResults={() => setResultsMessage(null)}
-                        onReflection={goToReflection}
+        <View style={styles.screen}>
+            <View style={styles.playersContainer}>
+                <CompanionHeroCard
+                    image={require("../../assets/images/companion.png")}
+                    companionSteps={today?.companion_steps ?? 0}
+                    companionHourly={today?.companion_hourly ?? null}
+                    playerSteps={todaySteps}
+                    hourlySteps={hourlySteps}
+                    companionWins={wins.companion}
+                    playerWins={wins.player}
+                    offline={!online}
+                    expanded={scoresOpen}
+                    onOpen={openScores}
+                    onClose={() => setScoresOpen(false)}
+                    resultsMode={resultsMode}
+                    resultsMessage={resultsMessage}
+                    onDismissResults={() => setResultsMessage(null)}
+                    onReflection={goToReflection}
+                />
+            </View>
+
+            <ScrollView
+                ref={scrollRef}
+                style={styles.messagesSection}
+                contentContainerStyle={styles.messagesContent}
+                showsVerticalScrollIndicator={false}
+            >
+                {messages.map((m) =>
+                    m.sender === "companion" ? (
+                        <MessageBubbleCompanion
+                            key={m.id}
+                            time={shortTime(m.createdAt)}
+                            date={shortDate(m.createdAt)}
+                            message={m.text}
+                            unread={!readIds.includes(m.id)}
+                            showTick={!canReply}
+                            onRead={() => markRead(m.id)}
+                        />
+                    ) : (
+                        <MessageBubbleUser
+                            key={m.id}
+                            time={shortTime(m.createdAt)}
+                            date={shortDate(m.createdAt)}
+                            message={m.text}
+                        />
+                    )
+                )}
+
+                {sending ? (
+                    <Text style={local.typing}>Companion is typing…</Text>
+                ) : null}
+
+                {error ? <Text style={local.error}>{error}</Text> : null}
+
+                {stepsError ? <Text style={local.error}>{stepsError}</Text> : null}
+            </ScrollView>
+
+            {canReply ? (
+                <View style={styles.replyContainer}>
+                    <ReplyOptionsBox
+                        replies={replies}
+                        onSend={(message) => void onSend(message)}
                     />
                 </View>
-
-                <ScrollView
-                    ref={scrollRef}
-                    style={styles.messagesSection}
-                    contentContainerStyle={styles.messagesContent}
-                    showsVerticalScrollIndicator={false}
-                >
-                    {messages.map((m) =>
-                        m.sender === "companion" ? (
-                            <MessageBubbleCompanion
-                                key={m.id}
-                                time={shortTime(m.createdAt)}
-                                date={shortDate(m.createdAt)}
-                                message={m.text}
-                                unread={!readIds.includes(m.id)}
-                                showTick={!canReply}
-                                onRead={() => markRead(m.id)}
-                            />
-                        ) : (
-                            <MessageBubbleUser
-                                key={m.id}
-                                time={shortTime(m.createdAt)}
-                                date={shortDate(m.createdAt)}
-                                message={m.text}
-                            />
-                        )
-                    )}
-
-                    {sending ? (
-                        <Text style={local.typing}>Companion is typing…</Text>
-                    ) : null}
-
-                    {error ? <Text style={local.error}>{error}</Text> : null}
-
-                    {stepsError ? <Text style={local.error}>{stepsError}</Text> : null}
-                </ScrollView>
-
-                {canReply ? (
-                    <View style={styles.replyContainer}>
-                        <ReplyOptionsBox
-                            replies={replies}
-                            onSend={(message) => void onSend(message)}
-                        />
-                    </View>
-                ) : null}
-            </View>
+            ) : null}
+        </View>
     );
 }
 

@@ -18,15 +18,11 @@ function healthKit(): any {
     return nativeModule;
 }
 
-export function isStepModuleLinked() {
-    return typeof healthKit()?.initHealthKit === "function";
-}
-
 export async function isStepsAvailable() {
     const hk = healthKit();
     if (typeof hk?.isAvailable !== "function") return false;
     return new Promise<boolean>((resolve) =>
-        hk.isAvailable((_err: unknown, ok: boolean) => resolve(!!ok))
+        hk.isAvailable((_err: unknown, ok: boolean) => resolve(ok))
     );
 }
 

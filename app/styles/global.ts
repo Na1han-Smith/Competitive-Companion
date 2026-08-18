@@ -14,8 +14,7 @@ export const appColors = {
 export const getHomeLayoutStyles = (
     screenWidth: number,
     screenHeight: number,
-    safeTop: number = 0,
-    safeBottom: number = 0
+    safeTop: number = 0
 ) => {
     const horizontalPadding = clamp(screenWidth * 0.04, 12, 20);
     const cardGap = clamp(screenWidth * 0.035, 10, 16);
@@ -63,12 +62,6 @@ export const getHomeLayoutStyles = (
 };
 
 export const globalStyles = StyleSheet.create({
-    title: {
-        fontSize: 28,
-        fontWeight: "bold",
-        textAlign: "center",
-    },
-
     background: {
         flex: 1,
     },

@@ -383,7 +383,6 @@ export default function CompanionHeroCard({
     );
 }
 
-
 // Claude Opus 5.0 used to assist in style of components below
 const getStyles = (screenWidth: number) => {
     return StyleSheet.create({
