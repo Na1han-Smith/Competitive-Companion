@@ -6,12 +6,13 @@ import { localDate } from "@/health/localDate";
 const CHANNEL_ID = "companion";
 const SCHEDULED_KEY = "notificationsScheduledOn";
 const TITLE = "Companion";
-const BODY = "Your companion has sent you a message…";
+const MESSAGE_BODY = "Your companion has sent you a message…";
+const RESULTS_BODY = "Results are in — see who won!";
 
 const SLOTS = [
-    { hour: 9, jitterMinutes: 20 },
-    { hour: 14, jitterMinutes: 20 },
-    { hour: 21, jitterMinutes: 0 },
+    { hour: 9, jitterMinutes: 20, body: MESSAGE_BODY },
+    { hour: 14, jitterMinutes: 20, body: MESSAGE_BODY },
+    { hour: 21, jitterMinutes: 0, body: RESULTS_BODY },
 ];
 
 Notifications.setNotificationHandler({
@@ -32,7 +33,7 @@ function slotTimes(dayOffset: number, startDate: string) {
         const at = new Date(`${startDate}T00:00:00`);
         at.setDate(at.getDate() + dayOffset);
         at.setHours(slot.hour, jitter(slot.jitterMinutes), 0, 0);
-        return at;
+        return { at, body: slot.body };
     });
 }
 
@@ -56,10 +57,10 @@ export async function scheduleCompanionNotifications(startDate: string, studyDay
 
     await Notifications.cancelAllScheduledNotificationsAsync();
     for (let day = 0; day < studyDays; day++) {
-        for (const at of slotTimes(day, startDate)) {
+        for (const { at, body } of slotTimes(day, startDate)) {
             if (at.getTime() <= Date.now()) continue;
             await Notifications.scheduleNotificationAsync({
-                content: { title: TITLE, body: BODY },
+                content: { title: TITLE, body },
                 trigger: {
                     type: Notifications.SchedulableTriggerInputTypes.DATE,
                     date: at,

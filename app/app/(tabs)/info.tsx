@@ -22,6 +22,8 @@ const HOW_TO_USE = [
     "Wind down with your evening reflection",
 ];
 
+const PLACEHOLDER_COLOR = "#8a6031";
+
 const SETTINGS_HINT = Platform.select({
     ios: "In the Health app:\nProfile → Apps → Companion",
     android: "In Health Connect:\nApp permissions → Companion",
@@ -78,6 +80,7 @@ export default function InfoScreen() {
                         value={nickname}
                         onChangeText={setNickname}
                         placeholder="Nickname"
+                        placeholderTextColor={PLACEHOLDER_COLOR}
                         autoCapitalize="none"
                     />
                     <TextInput
@@ -85,6 +88,7 @@ export default function InfoScreen() {
                         value={password}
                         onChangeText={setPassword}
                         placeholder="Group password"
+                        placeholderTextColor={PLACEHOLDER_COLOR}
                         autoCapitalize="none"
                         secureTextEntry
                     />
