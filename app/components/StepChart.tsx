@@ -10,6 +10,7 @@ type Props = {
     width: number;
     height: number;
     hourly: number[];
+    companionHourly?: number[] | null;
     playerSteps: number;
     companionSteps: number;
 };
@@ -23,6 +24,7 @@ export default function StepChart({
     width,
     height,
     hourly,
+    companionHourly = null,
     playerSteps,
     companionSteps,
 }: Props) {
@@ -40,11 +42,13 @@ export default function StepChart({
     for (let h = START_HOUR; h < edge; h++) marks.push(h);
     marks.push(edge);
 
-    const cumulative = (h: number) => {
+    const accumulate = (series: number[], h: number) => {
         let total = 0;
-        for (let i = 0; i <= h && i < hourly.length; i++) total += hourly[i] ?? 0;
+        for (let i = 0; i <= h && i < series.length; i++) total += series[i] ?? 0;
         return total;
     };
+
+    const cumulative = (h: number) => accumulate(hourly, h);
 
     const elapsed = clamp01((edge - ACTIVE_START) / (ACTIVE_END - ACTIVE_START));
     const paceAt = (h: number) => {
@@ -53,12 +57,22 @@ export default function StepChart({
         return Math.round(companionSteps * Math.min(1, f / elapsed));
     };
 
+    const hasSeries =
+        Array.isArray(companionHourly) && companionHourly.length > 0;
+
     const player = marks.map((h, i) =>
         i === marks.length - 1
             ? playerSteps
             : Math.min(cumulative(Math.floor(h)), playerSteps)
     );
-    const companion = marks.map((h) => paceAt(h));
+    const companion = marks.map((h, i) => {
+        if (i === marks.length - 1) return companionSteps;
+        if (!hasSeries) return paceAt(h);
+        return Math.min(
+            accumulate(companionHourly as number[], Math.floor(h)),
+            companionSteps
+        );
+    });
 
     const peak = Math.max(1000, ...player, ...companion);
     const tickStep = peak <= 8000 ? 1000 : 2000;

@@ -29,18 +29,29 @@ export async function requestStepPermission() {
 export async function getDailySteps(days: number): Promise<DailySteps[]> {
     if (!(await isStepsAvailable())) return [];
     await initialize();
-    const groups = await aggregateGroupByPeriod({
+    const groups = await aggregateGroupByDuration({
         recordType: "Steps",
         timeRangeFilter: {
             operator: "between",
             startTime: startOfDayAgo(days - 1).toISOString(),
             endTime: new Date().toISOString(),
         },
-        timeRangeSlicer: { period: "DAYS", length: 1 },
+        timeRangeSlicer: { duration: "HOURS", length: 1 },
     });
-    return groups.map((g) => ({
-        date: localDate(new Date(g.startTime)),
-        steps: Math.round(g.result.COUNT_TOTAL ?? 0),
+    const totals = new Map<string, number>();
+    const hourly = new Map<string, number[]>();
+    for (const g of groups) {
+        const at = new Date(g.startTime);
+        const date = localDate(at);
+        const value = g.result.COUNT_TOTAL ?? 0;
+        totals.set(date, (totals.get(date) ?? 0) + value);
+        if (!hourly.has(date)) hourly.set(date, new Array(24).fill(0));
+        hourly.get(date)![at.getHours()] += value;
+    }
+    return [...totals].map(([date, steps]) => ({
+        date,
+        steps: Math.round(steps),
+        hourly: (hourly.get(date) ?? new Array(24).fill(0)).map((v) => Math.round(v)),
     }));
 }
 

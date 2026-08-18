@@ -73,6 +73,7 @@ export type DayRow = {
     date_local: string;
     user_steps: number;
     companion_steps: number;
+    companion_hourly: number[] | null;
     day_number: number;
 };
 
@@ -82,7 +83,7 @@ export type SyncResponse = { today: DayRow | null; days: DayRow[]; wins: Wins };
 
 export function sync(
     participantId: string,
-    days: { date: string; steps: number }[],
+    days: { date: string; steps: number; hourly?: number[] }[],
     scoreCheckin = false,
     secondsOnFeed = 0
 ) {

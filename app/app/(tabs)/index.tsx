@@ -244,6 +244,7 @@ export default function HomeScreen() {
                     <CompanionHeroCard
                         image={require("../../assets/images/companion.png")}
                         companionSteps={today?.companion_steps ?? 0}
+                        companionHourly={today?.companion_hourly ?? null}
                         playerSteps={todaySteps}
                         hourlySteps={hourlySteps}
                         companionWins={wins.companion}

@@ -31,6 +31,7 @@ type Props = {
     companionSteps: number;
     playerSteps: number;
     hourlySteps?: number[];
+    companionHourly?: number[] | null;
     companionWins?: number;
     playerWins?: number;
     offline?: boolean;
@@ -51,6 +52,7 @@ export default function CompanionHeroCard({
     companionSteps,
     playerSteps,
     hourlySteps = [],
+    companionHourly = null,
     companionWins = 0,
     playerWins = 0,
     offline = false,
@@ -294,6 +296,7 @@ export default function CompanionHeroCard({
                                                     width={chartWidth}
                                                     height={chartHeight}
                                                     hourly={hourlySteps}
+                                                    companionHourly={companionHourly}
                                                     playerSteps={playerSteps}
                                                     companionSteps={companionSteps}
                                                 />

@@ -58,11 +58,19 @@ export async function getDailySteps(days: number): Promise<DailySteps[]> {
         )
     );
     const totals = new Map<string, number>();
+    const hourly = new Map<string, number[]>();
     for (const b of buckets) {
-        const date = localDate(new Date(b.startDate));
+        const at = new Date(b.startDate);
+        const date = localDate(at);
         totals.set(date, (totals.get(date) ?? 0) + b.value);
+        if (!hourly.has(date)) hourly.set(date, new Array(24).fill(0));
+        hourly.get(date)![at.getHours()] += b.value;
     }
-    return [...totals].map(([date, steps]) => ({ date, steps: Math.round(steps) }));
+    return [...totals].map(([date, steps]) => ({
+        date,
+        steps: Math.round(steps),
+        hourly: (hourly.get(date) ?? new Array(24).fill(0)).map((v) => Math.round(v)),
+    }));
 }
 
 export async function getHourlySteps(): Promise<number[]> {

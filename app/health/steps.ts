@@ -1,7 +1,7 @@
 // Metro swaps in steps.android.ts / steps.ios.ts on device. This file is the shared
 // contract TypeScript checks them against, and the no-op fallback for web.
 
-export type DailySteps = { date: string; steps: number };
+export type DailySteps = { date: string; steps: number; hourly: number[] };
 
 export function isStepModuleLinked(): boolean {
     return false;
