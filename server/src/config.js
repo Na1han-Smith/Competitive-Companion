@@ -56,4 +56,4 @@ function validate() {
     process.exit(1);
 }
 
-module.exports = { config, problems, validate };
+module.exports = { config, validate };

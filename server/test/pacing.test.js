@@ -238,13 +238,13 @@ console.log('\nBaseline — recent days count for more');
 console.log('\nHourly series — totals always agree');
 {
     ok('a stale hourly series is rescaled to the authoritative total',
-        total(userHourlyFor(9000, shapedDay(4000), 24 * 60, cfg)) === 9000);
+        total(userHourlyFor(9000, shapedDay(4000), 24 * 60)) === 9000);
 
-    const none = userHourlyFor(6000, null, 13 * 60, cfg);
+    const none = userHourlyFor(6000, null, 13 * 60);
     ok('a missing hourly series is synthesised to the total', total(none) === 6000);
     ok('the synthesised series does not walk in the future', total(none.slice(14)) === 0);
     ok('nothing is walked overnight', total(none.slice(0, 6)) === 0);
-    ok('a zero day is all zeroes', total(userHourlyFor(0, null, 12 * 60, cfg)) === 0);
+    ok('a zero day is all zeroes', total(userHourlyFor(0, null, 12 * 60)) === 0);
 
     ok('cumulativeAt reads the series by the clock',
         cumulativeAt([0, 0, 0, 0, 0, 0, 100, 200, 300], 8 * 60) === 300);

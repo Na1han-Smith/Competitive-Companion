@@ -76,12 +76,6 @@ function emptyDay() {
     return new Array(24).fill(0);
 }
 
-function dayFraction(nowMin, cfg = DEFAULT_CONFIG) {
-    const span = cfg.dayEndMin - cfg.dayStartMin;
-    if (span <= 0) return 1;
-    return clamp((nowMin - cfg.dayStartMin) / span, 0, 1);
-}
-
 function cumulativeAt(hourly, nowMin) {
     const limit = clamp(nowMin, 0, DAY_MIN);
     let total = 0;
@@ -132,7 +126,7 @@ function normaliseHourly(hourly) {
     return out;
 }
 
-function syntheticHourly(total, nowMin, cfg = DEFAULT_CONFIG) {
+function syntheticHourly(total, nowMin) {
     const limit = clamp(nowMin, 0, DAY_MIN);
     const weights = emptyDay();
     for (const [hour, base] of GA_HOUR_WEIGHTS) {
@@ -148,11 +142,11 @@ function syntheticHourly(total, nowMin, cfg = DEFAULT_CONFIG) {
     return spread(Math.max(0, Math.round(total)), weights);
 }
 
-function userHourlyFor(userSteps, hourly, nowMin, cfg = DEFAULT_CONFIG) {
+function userHourlyFor(userSteps, hourly, nowMin) {
     const total = Math.max(0, Math.round(userSteps || 0));
     const given = normaliseHourly(hourly);
     const givenSum = given ? sum(given) : 0;
-    if (!given || givenSum <= 0) return syntheticHourly(total, nowMin, cfg);
+    if (!given || givenSum <= 0) return syntheticHourly(total, nowMin);
     if (givenSum === total) return given;
     return spread(total, given);
 }
@@ -329,7 +323,7 @@ function computeCompanion(p, cfg = DEFAULT_CONFIG) {
         nowMin, priorDailyTotals, isComplete, userHourly,
     } = p;
     const clock = isComplete ? DAY_MIN : (Number.isFinite(nowMin) ? nowMin : cfg.dayEndMin);
-    const hours = userHourlyFor(userSteps ?? 0, userHourly, clock, cfg);
+    const hours = userHourlyFor(userSteps ?? 0, userHourly, clock);
     const baseline = baselineSteps(priorDailyTotals, cfg);
 
     let plan;
@@ -366,7 +360,6 @@ function applyLock(companionSteps, userSteps, lock) {
 
 module.exports = {
     DEFAULT_CONFIG,
-    GA_HOUR_WEIGHTS,
     RESULT_LOCK_MIN,
     PACING_VERSION,
     adaptivePlan,
@@ -374,12 +367,9 @@ module.exports = {
     baselineSteps,
     computeCompanion,
     cumulativeAt,
-    dayFraction,
     gaCompanionSteps,
     gaDailyTarget,
     gaHourlyPlan,
-    mirrorAfterLock,
-    profileFraction,
     reconcileTotal,
     userHourlyFor,
 };

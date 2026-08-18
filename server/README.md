@@ -1,7 +1,11 @@
 # Companion Server
 
-Backend API for the Competitive Companion study (final-year SENG402). Node +
-Express + SQLite, deployed to the UC VM behind nginx on port 443.
+Backend API for the Competitive Companion study (final-year SENG402): each
+participant races a virtual walking companion on daily step count. Phones sync
+real steps here; the server paces the companion against them (per study arm —
+GA predetermined, GB adaptive, GC adaptive + chat), generates its messages via
+an LLM, and stores the nightly reflections. Node + Express + SQLite, deployed
+to the UC VM behind nginx on port 443.
 
 ## Architecture
 
@@ -27,6 +31,7 @@ src/
   routes/            middleware.js · health · enroll · sync · companion · reflection
 test/pacing.test.js  pure-logic tests (no database)
 analysis.sql         queries to run against a DB snapshot
+companion_schema.png database schema diagram
 ```
 
 ## Run locally

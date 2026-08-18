@@ -1,4 +1,3 @@
-// Entry point
 require("dotenv").config();
 
 const { config, validate } = require("./src/config");
