@@ -1,6 +1,6 @@
 'use strict';
 
-// claude Opus 4.8 used to help create these tests
+// Claude Opus 4.8 used to help create these tests
 
 const assert = require('assert');
 const {
@@ -276,7 +276,7 @@ console.log('\nAfter the lock the companion mirrors the user');
     ok('and the late steps do not change the margin', adaptive.companionSteps - beforeLock === 1300);
 }
 
-console.log('\nstudyday — dates and study days');
+console.log('\nstudy — dates and study days');
 {
     const start = sd.STUDY_START_DATE;
     ok('start date is study day 1', sd.dayNumber(start) === 1);
