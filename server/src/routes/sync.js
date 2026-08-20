@@ -64,17 +64,13 @@ router.post('/sync', requireParticipant, (req, res) => {
         if (!Number.isFinite(d?.steps) || d.steps < 0) {
             return res.status(400).json({ error: `bad steps for ${d.date}` });
         }
-        if (!sd.isStudyDate(d.date)) {
-            return res.status(400).json({ error: `${d.date} is outside the study window` });
-        }
-        if (sd.daysBetween(today, d.date) > 0) {
-            return res.status(400).json({ error: `${d.date} is in the future` });
-        }
         if (!isValidHourly(d.hourly)) {
             return res.status(400).json({ error: `bad hourly steps for ${d.date}` });
         }
     }
-    const ordered = [...days].sort((a, b) => a.date.localeCompare(b.date));
+    const ordered = days
+        .filter((d) => sd.isStudyDate(d.date) && sd.daysBetween(today, d.date) <= 0)
+        .sort((a, b) => a.date.localeCompare(b.date));
     const usage = (scoreCheckin || secondsOnFeed)
         ? {
             scoreCheckins: scoreCheckin ? 1 : 0,
