@@ -20,6 +20,8 @@ import { useSession } from "@/hooks/useSession";
 import { localDate } from "@/health/localDate";
 
 const TYPING_PAUSE_MS = 700;
+const SECOND_GAP_MS = 2000;
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const OPENING_REPLIES: [string, string] = ["Think you can keep up with me today?", "Right, I'm off for a walk."];
 const SLOT_KEY = "companionSlot";
 const RESULTS_KEY = "companionResults";
@@ -74,6 +76,7 @@ export default function HomeScreen() {
     const [messages, setMessages] = useState<FeedMessage[]>([]);
     const [replies, setReplies] = useState<[string, string]>(OPENING_REPLIES);
     const [sending, setSending] = useState(false);
+    const [typing, setTyping] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [scoresOpen, setScoresOpen] = useState(false);
     const [readIds, setReadIds] = useState<number[]>([]);
@@ -168,7 +171,7 @@ export default function HomeScreen() {
     useEffect(() => {
         const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
         return () => clearTimeout(t);
-    }, [messages.length, sending]);
+    }, [messages.length, sending, typing]);
 
     // Reload the stored feed, then add one companion message per time slot per day.
     const loading = useRef(false);
@@ -239,14 +242,18 @@ export default function HomeScreen() {
         };
         setMessages((prev) => [...prev, pending]);
         setSending(true);
+        setTyping(true);
         setError(null);
         try {
             markAllRead();
             const r = await sendMessage(participantId, { userReply: text });
-            await new Promise((resolve) => setTimeout(resolve, TYPING_PAUSE_MS));
+            await pause(TYPING_PAUSE_MS);
             setMessages((prev) => [...prev, r.companionMessage]);
             if (r.extraMessage) {
-                await new Promise((resolve) => setTimeout(resolve, TYPING_PAUSE_MS * 2));
+                setTyping(false);
+                await pause(SECOND_GAP_MS);
+                setTyping(true);
+                await pause(TYPING_PAUSE_MS);
                 setMessages((prev) => [...prev, r.extraMessage as FeedMessage]);
             }
             applyReplies(r.replies);
@@ -259,6 +266,7 @@ export default function HomeScreen() {
                 setError(e?.message ?? "Could not send that.");
             }
         } finally {
+            setTyping(false);
             setSending(false);
         }
     }
@@ -312,7 +320,7 @@ export default function HomeScreen() {
                     )
                 )}
 
-                {sending ? (
+                {typing ? (
                     <Text style={local.typing}>Companion is typing…</Text>
                 ) : null}
 
