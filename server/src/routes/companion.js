@@ -29,6 +29,8 @@ function slotFor(nowMin) {
 }
 
 const LOW_STEPS = 1500;
+const EXTRA_KINDS = ['joke', 'fact', 'banter'];
+const EXTRA_CHANCE = 0.2;
 
 function recentDays(participantId, today) {
     return db
@@ -90,6 +92,11 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
         && row.user_steps < LOW_STEPS;
     if (lowSteps) db.markNudged(p.id, today);
 
+    const extra =
+        userReply && p.study_group === 'GC' && Math.random() < EXTRA_CHANCE
+            ? EXTRA_KINDS[Math.floor(Math.random() * EXTRA_KINDS.length)]
+            : null;
+
     const result = await generateCompanionMessage({
         group: p.study_group,
         slot,
@@ -98,14 +105,17 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
         result: slot === 'evening' ? resultFor(row) : null,
         recentDays: recentDays(p.id, today),
         lowSteps,
+        extra,
         history,
         userReply,
     });
     const stored = db.addMessage(p.id, 'companion', result.message);
+    const storedSecond = result.second ? db.addMessage(p.id, 'companion', result.second) : null;
     res.json({
         ...result,
         userMessage: storedReply ? asFeedMessage(storedReply) : null,
         companionMessage: asFeedMessage(stored),
+        extraMessage: storedSecond ? asFeedMessage(storedSecond) : null,
     });
 }));
 

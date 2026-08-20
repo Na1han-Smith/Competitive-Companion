@@ -104,6 +104,11 @@ question back on you — about your day, your walking, or how you rate your chan
 The SECOND option is the user answering the question you just asked. If you did not ask
 a question, make it a short statement about their own day instead.
 
+A question the user asks YOU must be about something you could actually know: your own
+day, your own walking, your plans, your chances. NEVER write the user asking you about
+something only they experienced. If they told you they saw a dog, they cannot ask you
+what breed it was — they were there and you were not. Check every option against this.
+
 Both options must read as the very next thing this user could plausibly say after the
 message you just wrote. Write them fresh each turn against your own message — never
 reuse a generic pair, and never offer something they have already said in this
@@ -231,23 +236,35 @@ function describeInstruction({ group, slot, lowSteps }) {
     ].filter(Boolean).join(' ');
 }
 
-const REPLY_EXTRA_JOKE = 0.12;
-const REPLY_EXTRA_FACT = 0.12;
+const OUTPUT_WITH_SECOND = `
+For THIS turn only, respond with JSON in this shape instead:
+{"message": "your reply", "second": "your follow-up message", "replies": ["first option", "second option"]}
 
-function replyExtra(group) {
-    if (!isPlayful(group)) return null;
-    const roll = Math.random();
-    if (roll < REPLY_EXTRA_JOKE) {
-        return 'Optional, only if it lands naturally: once you have answered them, you may offer them a joke about walking or steps. Answering them still comes first.';
-    }
-    if (roll < REPLY_EXTRA_JOKE + REPLY_EXTRA_FACT) {
-        return `Optional, only if it lands naturally: once you have answered them, you may work in this fact, in your own words, stated as given: ${pickFact()} Answering them still comes first.`;
-    }
+"message" answers what the user just said, exactly as normal, and must NOT mention or
+hint at what is coming in "second".
+"second" is a separate follow-up message you send straight afterwards, as if you thought
+of it a moment later. Keep it under ~30 words.
+
+The FIRST reply option responds to your "message".
+The SECOND reply option reacts to your "second" message.
+All the other rules about reply options still apply.
+`.trim();
+
+const EXTRA_BRIEF = {
+    joke: 'In "second", tell them a short, clean, daft joke about walking or steps. Just tell it — do not ask permission first.',
+    fact: (fact) => `In "second", share this fact about walking in your own words, stated as given: ${fact} Do not add figures or claims of your own.`,
+    banter: 'In "second", throw in a bit of extra trash-talk or a challenge for the rest of the day. No figures.',
+};
+
+const extraBrief = (kind) => {
+    if (kind === 'joke') return `${OUTPUT_WITH_SECOND}\n\n${EXTRA_BRIEF.joke}`;
+    if (kind === 'fact') return `${OUTPUT_WITH_SECOND}\n\n${EXTRA_BRIEF.fact(pickFact())}`;
+    if (kind === 'banter') return `${OUTPUT_WITH_SECOND}\n\n${EXTRA_BRIEF.banter}`;
     return null;
-}
+};
 
 function buildMessages(ctx) {
-    const extra = ctx.userReply ? replyExtra(ctx.group) : null;
+    const extra = ctx.userReply ? extraBrief(ctx.extra) : null;
     const system = [personaForGroup(ctx.group), describeContext(ctx), extra]
         .filter(Boolean)
         .join('\n\n');
@@ -325,6 +342,7 @@ async function generateCompanionMessage(input) {
     const ctx = { ...input, slot: input.slot ?? input.timeOfDay };
     const playful = isPlayful(ctx.group);
     let message = null;
+    let second = null;
     let replies = null;
     try {
         const completion = await client.chat.completions.create({
@@ -337,6 +355,9 @@ async function generateCompanionMessage(input) {
         const raw = completion.choices?.[0]?.message?.content?.trim();
         const parsed = raw ? JSON.parse(raw) : null;
         message = typeof parsed?.message === 'string' ? parsed.message.trim() || null : null;
+        if (ctx.extra) {
+            second = typeof parsed?.second === 'string' ? parsed.second.trim() || null : null;
+        }
         if (playful) replies = cleanReplies(parsed?.replies);
         if (!message) console.error(`Companion LLM returned no message [${ctx.group}]`);
     } catch (err) {
@@ -345,10 +366,10 @@ async function generateCompanionMessage(input) {
 
     const defaults = playful ? FALLBACK_REPLIES : [];
     if (!message) {
-        return { message: fallbackMessage(ctx), replies: defaults, source: 'fallback' };
+        return { message: fallbackMessage(ctx), second: null, replies: defaults, source: 'fallback' };
     }
     // A good message with unusable replies still beats discarding the message.
-    return { message, replies: playful ? (replies ?? defaults) : [], source: 'llm' };
+    return { message, second, replies: playful ? (replies ?? defaults) : [], source: 'llm' };
 }
 
 module.exports = { generateCompanionMessage };
