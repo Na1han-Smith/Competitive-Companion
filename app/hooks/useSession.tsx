@@ -140,6 +140,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 setToday(r.today);
                 setDays(r.days);
                 if (r.wins) setWins(r.wins);
+                if (
+                    (r.startDate && r.startDate !== enrolment.startDate) ||
+                    (r.studyDays && r.studyDays !== enrolment.studyDays)
+                ) {
+                    setEnrolment({
+                        ...enrolment,
+                        startDate: r.startDate ?? enrolment.startDate,
+                        studyDays: r.studyDays ?? enrolment.studyDays,
+                    });
+                }
                 const status = await reflectionStatus(enrolment.participantId).catch(
                     () => null
                 );
@@ -151,7 +161,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 busy.current = false;
             }
         },
-        [enrolment]
+        [enrolment, setEnrolment]
     );
 
     const reportFeedSeconds = useCallback(
