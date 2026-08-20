@@ -45,8 +45,12 @@ router.post('/enroll', (req, res) => {
         });
     }
 
+    const reported = Number(req.body?.baselineSteps);
+    const baselineSteps =
+        Number.isFinite(reported) && reported > 0 ? Math.min(40000, Math.round(reported)) : null;
+
     const id = randomUUID(); // anonymous, no PII
-    db.createParticipant(id, nickname, group);
+    db.createParticipant(id, nickname, group, baselineSteps);
 
     res.json({
         participantId: id,

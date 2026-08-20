@@ -1,4 +1,5 @@
 'use strict';
+// Claude Opus 5 used to help building the pacing algorithm and this preview-pacing for testing simulations on this pacing algorithm
 
 const { adaptivePlan, gaHourlyPlan, DEFAULT_CONFIG } = require('../src/companion/pacing');
 

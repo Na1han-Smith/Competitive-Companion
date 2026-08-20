@@ -158,14 +158,19 @@ const LOW_STEPS_NOTE = {
 };
 
 const STEP_FACTS = [
-    'The 10,000 step target came from a 1960s Japanese pedometer called the manpo-kei, whose name literally means 10,000 step meter. It was a brand name, not a medical guideline.',
-    'Most adults average somewhere between 5,000 and 7,000 steps a day without trying.',
-    'Around 2,000 steps covers roughly a kilometre and a half for most people.',
-    'A brisk ten minute walk works out at about 1,000 steps.',
-    'Studies link higher daily step counts with lower mortality risk, and the benefit largely levels off somewhere around 7,000 to 9,000 steps.',
-    'How briskly you walk matters as well as how far — pace is linked to benefit independently of step count.',
     'Walking is weight bearing exercise, so it loads your bones as well as your heart.',
-    'Breaking up long periods of sitting with short walks is linked with better health, even when the daily total stays the same.',
+    'Walking outdoors, especially somewhere green, is linked with lower reported stress than walking indoors.',
+    'A brief walk is linked with a short-term boost in creative thinking.',
+    'Regular walking is linked with better sleep quality, particularly for falling asleep faster.',
+    'Walking increases blood flow to the brain, and some studies link this with sharper short-term memory afterward.',
+    'A short walk is linked with an energy lift comparable to a small dose of caffeine, without the crash.',
+    'Regular walkers tend to report better mood, and even a single walk is linked with a short-term lift.',
+    'Walking regularly is linked with lower blood pressure over time.',
+    'Daily walking is linked with a reduced risk of type 2 diabetes.',
+    'Regular walking is linked with a stronger immune response and fewer sick days.',
+    'Walking is linked with lower anxiety, with effects showing up after even a single short session.',
+    'Walking is linked with improved lung capacity over time, especially at a brisk pace.',
+    'Regular walking is linked with a lower risk of age-related cognitive decline.',
 ];
 
 const pickFact = () => STEP_FACTS[Math.floor(Math.random() * STEP_FACTS.length)];
@@ -226,13 +231,30 @@ function describeInstruction({ group, slot, lowSteps }) {
     ].filter(Boolean).join(' ');
 }
 
+const REPLY_EXTRA_JOKE = 0.12;
+const REPLY_EXTRA_FACT = 0.12;
+
+function replyExtra(group) {
+    if (!isPlayful(group)) return null;
+    const roll = Math.random();
+    if (roll < REPLY_EXTRA_JOKE) {
+        return 'Optional, only if it lands naturally: once you have answered them, you may offer them a joke about walking or steps. Answering them still comes first.';
+    }
+    if (roll < REPLY_EXTRA_JOKE + REPLY_EXTRA_FACT) {
+        return `Optional, only if it lands naturally: once you have answered them, you may work in this fact, in your own words, stated as given: ${pickFact()} Answering them still comes first.`;
+    }
+    return null;
+}
+
 function buildMessages(ctx) {
-    const system = [personaForGroup(ctx.group), describeContext(ctx)].join('\n\n');
+    const extra = ctx.userReply ? replyExtra(ctx.group) : null;
+    const system = [personaForGroup(ctx.group), describeContext(ctx), extra]
+        .filter(Boolean)
+        .join('\n\n');
     const turns = (ctx.history ?? []).map((m) => ({
         role: m.sender === 'companion' ? 'assistant' : 'user',
         content: m.text,
     }));
-    // A reply is a real conversational turn; a scheduled message is an instruction.
     const last = ctx.userReply
         ? { role: 'user', content: ctx.userReply }
         : { role: 'user', content: describeInstruction(ctx) };

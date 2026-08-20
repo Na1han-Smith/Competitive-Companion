@@ -31,9 +31,9 @@ function recomputeCompanionSteps(participant, fromDate, nowMin) {
         if (row.date_local < fromDate) continue;
         if (row.user_steps <= 0) continue;
 
-        const priorDailyTotals = log
-            .filter((r) => r.date_local < row.date_local && r.user_steps > 0)
-            .map((r) => r.user_steps);
+        const earlier = log.filter((r) => r.date_local < row.date_local && r.user_steps > 0);
+        const priorDailyTotals = earlier.map((r) => r.user_steps);
+        const priorHourly = earlier.map((r) => parseHourly(r.user_hourly)).filter(Boolean);
 
         const { companionSteps, hourly } = computeCompanion({
             group: participant.study_group,
@@ -44,6 +44,8 @@ function recomputeCompanionSteps(participant, fromDate, nowMin) {
             userHourly: parseHourly(row.user_hourly),
             nowMin,
             priorDailyTotals,
+            priorHourly,
+            startingLevel: participant.baseline_steps,
             isComplete: sd.isComplete(row.date_local),
         });
 

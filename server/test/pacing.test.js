@@ -212,9 +212,10 @@ console.log('\nGB/GC — a real walk buys a long lead');
     const plan = adaptivePlan({ participantId: 'reward', dateLocal: '2026-08-28', userHourly: day, baseline: 8000 }, cfg);
     const gaps = walk(plan, day).gaps;
     ok('ten minutes of walking takes the lead', gaps[13] < -400);
-    ok('the lead survives four more hours', [14, 15, 16, 17].every((h) => gaps[h] < 0));
-    ok('it is still worth something after three', gaps[16] < -200);
-    ok('but an otherwise empty day is still the companion\'s', gaps[20] > 0);
+    ok('the companion starts closing on it immediately', gaps[14] > gaps[13]);
+    ok('but the lead is worth something for about two hours', gaps[14] < -100);
+    ok('and is gone by the third', gaps[15] > gaps[13] + 400);
+    ok('an otherwise empty day is still the companion\'s', gaps[20] > 0);
 
     const morning = withRealWalk(sedentaryDay(), 8, 1100);
     const morningPlan = adaptivePlan({ participantId: 'reward', dateLocal: '2026-08-28', userHourly: morning, baseline: 8000 }, cfg);
@@ -239,20 +240,20 @@ console.log('\nGB/GC — a lead earned by evening cannot be taken back');
     };
 
     let lost = 0;
-    let clawed = 0;
+    let stalled = 0;
     for (let i = 0; i < 20; i++) {
         for (const last of [17, 18, 19]) {
             const gaps = finishedBy(last, 'p' + i + last);
             if (gaps[20] >= 0) lost++;
-            if (gaps[20] > gaps[last] + 20) clawed++;
+            if (last <= 18 && gaps[20] <= gaps[last] + 30) stalled++;
         }
     }
     ok('a good day finished early is never lost in the evening', lost === 0);
-    ok('and the companion never claws the lead back after the user stops', clawed === 0);
+    ok('but the companion keeps closing on it rather than giving up', stalled === 0);
 
     const stopsAtSix = finishedBy(17, 'six');
-    ok('the margin at 9pm is the margin the user had at 6pm',
-        Math.abs(stopsAtSix[20] - stopsAtSix[17]) < 60);
+    ok('the margin tightens after the user stops', stopsAtSix[20] > stopsAtSix[17]);
+    ok('without ever being overturned', stopsAtSix[20] < 0);
 
     const lazy = withRealWalk(sedentaryDay(), 18, 1100);
     const lazyPlan = adaptivePlan({ participantId: 'lateWalk', dateLocal: '2026-08-30', userHourly: lazy, baseline: 8000 }, cfg);
@@ -274,8 +275,9 @@ console.log('\nGB/GC — effort earns the lead');
     ok('an hour of real walking buys ground on the companion', gapB < gapA - 200);
     const after = walk(b, burst).gaps;
     ok('the burst lead is still there an hour later', after[11] < gapA);
-    ok('and most of it survives four hours', after[14] < gapB + 500);
-    ok('the companion only reels it in by evening', after[20] > 0);
+    ok('the companion never stops closing on it',
+        after[12] > after[11] && after[13] > after[12]);
+    ok('and a below-par day is still the companion\'s', after[20] > 0);
 }
 
 console.log('\nGB/GC — the result is earned');
@@ -286,10 +288,13 @@ console.log('\nGB/GC — the result is earned');
         const { companion, user: walked } = walk(plan, user);
         return walked - companion;
     };
-    for (const steps of [1500, 2000, 3000, 4000, 5000, 6000, 7000, 8000]) {
+    for (const steps of [1500, 2000, 3000, 4000, 5000, 6000, 7000, 7500]) {
         assert.ok(outcome(steps, 'low' + steps) < 0, steps + ' should not beat the companion');
     }
-    ok('a day at or below your usual level does not beat the companion', true);
+    ok('a day below your usual level does not beat the companion', true);
+
+    const knifeEdge = outcome(8000, 'edge');
+    ok('a day at exactly your usual is decided on a knife edge', Math.abs(knifeEdge) < 300);
 
     for (const steps of [9000, 10000, 12000, 16000, 25000]) {
         assert.ok(outcome(steps, 'high' + steps) > 0, steps + ' should beat the companion');
@@ -299,9 +304,12 @@ console.log('\nGB/GC — the result is earned');
 
     for (let i = 0; i < 10; i++) {
         const own = 6500 + i * 400;
-        assert.ok(outcome(own, 'lvl' + i, own) < 0, own + ' at its own baseline should not win');
+        assert.ok(
+            outcome(Math.round(own * 0.94), 'lvl' + i, own) < 0,
+            own + ': a day 6% short of usual should not win'
+        );
     }
-    ok('coasting at your own usual level never wins', true);
+    ok('falling short of your usual level never wins', true);
 
     const walked = (day, pid, baseline) => {
         const plan = adaptivePlan({ participantId: pid, dateLocal: '2026-08-29', userHourly: day, baseline }, cfg);
@@ -312,8 +320,11 @@ console.log('\nGB/GC — the result is earned');
     const usualPlusWalk = usual.slice();
     usualPlusWalk[13] += 900;
     usualPlusWalk[15] = Math.max(0, usualPlusWalk[15] - 900);
-    ok('a usual day with one real walk in it wins', walked(usualPlusWalk, 'walked', 8000) > 0);
-    ok('the same steps spread evenly do not', walked(usual, 'walked', 8000) < 0);
+    const withWalk = walked(usualPlusWalk, 'walked', 8000);
+    const withoutWalk = walked(usual, 'walked', 8000);
+    ok('a usual day with one real walk in it wins', withWalk > 0);
+    ok('and wins by more than the same day without the walk', withWalk > withoutWalk + 200);
+    ok('a day at exactly your usual level is a near thing', Math.abs(withoutWalk) < 300);
 }
 
 console.log('\nGB/GC — replay is stable');
@@ -331,17 +342,54 @@ console.log('\nGB/GC — replay is stable');
     ok('GB and GC pace identically', gb.companionSteps === gc.companionSteps);
 }
 
-console.log('\nBaseline — recent days count for more');
+console.log('\nBaseline — recent days count for more, early days do not run the show');
 {
-    ok('no history falls back to the default', baselineSteps([], cfg) === cfg.defaultUsual);
-    ok('a single day is that day', baselineSteps([6000], cfg) === 6000);
-    ok('a flat history is that level', Math.round(baselineSteps([8000, 8000, 8000], cfg)) === 8000);
+    ok('no history at all falls back to the default', baselineSteps([], cfg) === cfg.defaultUsual);
+    ok('no history uses the participant\'s own starting level when there is one',
+        baselineSteps([], cfg, 9000) === 9000);
+    ok('a rubbish starting level is ignored',
+        baselineSteps([], cfg, 0) === cfg.defaultUsual && baselineSteps([], cfg, -5) === cfg.defaultUsual);
 
-    const rising = baselineSteps([4000, 4000, 12000], cfg);
-    const falling = baselineSteps([12000, 4000, 4000], cfg);
+    ok('a flat history settles on that level',
+        Math.abs(baselineSteps([5000, 5000, 5000, 5000], cfg, 5000) - 5000) < 50);
+
+    const sick = baselineSteps([1200], cfg, 5000);
+    ok('one bad first day only moves the baseline part of the way', sick > 1200 * 2 && sick < 5000);
+    const sport = baselineSteps([16000], cfg, 5000);
+    ok('one huge first day cannot spike the bar', sport <= 5000 * cfg.baselineRisePerDay + 1);
+    ok('the starting level still counts on day 2', sport > 5000);
+
+    const settled = baselineSteps([1200, 5200, 4800, 5100, 5000], cfg, 5000);
+    ok('real days take over within a couple of days', Math.abs(settled - 5000) < 400);
+
+    for (const level of [2000, 9000, 12000]) {
+        const byDayFour = baselineSteps([level, level, level], cfg, 5000);
+        assert.ok(
+            Math.abs(byDayFour - level) < level * 0.2,
+            level + '/day should be within 20% of its real level by day 4, got ' + Math.round(byDayFour)
+        );
+    }
+    ok('a participant far from the default is pitched right by day 3-4', true);
+
+    ok('the bar cannot climb more than half again in a day',
+        baselineSteps([30000], cfg, 5000) <= 5000 * cfg.baselineRisePerDay + 1);
+
+    const rising = baselineSteps([4000, 4000, 12000], cfg, 5000);
+    const falling = baselineSteps([12000, 4000, 4000], cfg, 5000);
     ok('the same days in a different order weight differently', Math.round(rising) !== Math.round(falling));
     ok('the most recent day pulls hardest', rising > falling);
     ok('one big day cannot drag the baseline all the way up', rising < 12000);
+
+    const quiet = baselineSteps([2000, 1900, 2100, 2000, 2050, 1950, 2000, 2100], cfg, 5000);
+    ok('someone who is simply not very active settles at their own level', quiet < 2600);
+    ok('and is never held to the generic starting guess', quiet < cfg.defaultUsual * cfg.baselineFloorPct);
+
+    const established = baselineSteps([6000, 6200, 5800], cfg, 5000);
+    const quits = baselineSteps([6000, 6200, 5800, 900, 700, 600, 500], cfg, 5000);
+    ok('someone who tails off keeps a bar to aim at', quits > 3000);
+    ok('the bar is a fraction of what they had established, not of the default',
+        Math.abs(quits - established * cfg.baselineFloorPct) < 60);
+    ok('but it is still well below where they were', quits < established * 0.8);
 }
 
 console.log('\nHourly series — totals always agree');

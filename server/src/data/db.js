@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS participants (
   id           TEXT PRIMARY KEY,
   nickname     TEXT NOT NULL UNIQUE,
   study_group  TEXT NOT NULL CHECK (study_group IN ('GA','GB','GC')),
+  baseline_steps INTEGER,
   enrolled_at  INTEGER NOT NULL
 );
 
@@ -62,6 +63,13 @@ CREATE TABLE IF NOT EXISTS reflections (
 );
 `);
 
+{
+    const cols = db.prepare('PRAGMA table_info(participants)').all().map((c) => c.name);
+    if (!cols.includes('baseline_steps')) {
+        db.exec('ALTER TABLE participants ADD COLUMN baseline_steps INTEGER');
+    }
+}
+
 const LEGACY_COLUMN = 'app_opens';
 
 {
@@ -101,13 +109,14 @@ function transaction(fn) {
 
 // --- participants ----------------------------------------------------------
 const _insertParticipant = db.prepare(
-    'INSERT INTO participants (id, nickname, study_group, enrolled_at) VALUES (?, ?, ?, ?)'
+    `INSERT INTO participants (id, nickname, study_group, baseline_steps, enrolled_at)
+     VALUES (?, ?, ?, ?, ?)`
 );
 const _getParticipant = db.prepare('SELECT * FROM participants WHERE id = ?');
 const _getByNickname = db.prepare('SELECT * FROM participants WHERE nickname = ?');
 
-function createParticipant(id, nickname, group) {
-    _insertParticipant.run(id, nickname, group, Date.now());
+function createParticipant(id, nickname, group, baselineSteps = null) {
+    _insertParticipant.run(id, nickname, group, baselineSteps, Date.now());
 }
 function getParticipant(id) {
     return _getParticipant.get(id);

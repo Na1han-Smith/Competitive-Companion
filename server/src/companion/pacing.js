@@ -9,6 +9,8 @@ const GA_HOUR_WEIGHTS = [
     [14, 5], [15, 6], [16, 8], [17, 9], [18, 7], [19, 8], [20, 6],
 ];
 
+// Claude Opus 5 used to help building the pacing algorithm, see /scripts/swee-pacing.js to run simulations on this pacing algorithm
+
 const DEFAULT_CONFIG = {
     gaTarget: 5000,
     gaNoise: 500,
@@ -41,20 +43,30 @@ const DEFAULT_CONFIG = {
     burstMaxSteps: 1300,
     burstMultiple: 2,
     burstBias: -750,
-    burstHoldMin: 360,
-    burstFullHoldMin: 150,
+    burstHoldMin: 180,
+    burstFullHoldMin: 90,
     endgameStartMin: 17 * 60 + 30,
+    resolveFrom: 11 * 60,
     endgameWinGap: 200,
-    endgameWinStretch: 1200,
+    endgameWinStretch: 700,
+    endgameWinMax: 550,
+    resolveDecay: 0.55,
     endgameLossGap: 60,
     endgameLossStretch: 400,
-    projectionCap: 1.15,
+    projectionCap: 1.0,
     creditStepWeight: 0.95,
     creditBurstWeight: 0.25,
     burstNorm: 2000,
-    winCredit: 1.05,
-    lossCredit: 1.0,
-    baselineAlpha: 0.4,
+    burstShortfall: 0.35,
+    walkHabitFloor: 500,
+    protectUntilResolve: 0,
+    winCredit: 0.95,
+    lossCredit: 0.95,
+    baselineAlpha: 0.5,
+    baselinePriorDays: 1,
+    baselineRisePerDay: 1.5,
+    baselineFloorPct: 0.6,
+    baselineFloorFrom: 3,
     defaultUsual: 5000,
 };
 
@@ -194,13 +206,53 @@ function gaCompanionSteps(dayNumber, participantId, nowMin, isComplete, cfg = DE
     return cumulativeAt(plan, Math.min(nowMin, cfg.dayEndMin));
 }
 
-function baselineSteps(priorDailyTotals, cfg = DEFAULT_CONFIG) {
-    if (!priorDailyTotals || priorDailyTotals.length === 0) return cfg.defaultUsual;
-    let acc = null;
-    for (const total of priorDailyTotals) {
-        acc = acc === null ? total : acc + cfg.baselineAlpha * (total - acc);
+function startingLevel(level, cfg = DEFAULT_CONFIG) {
+    return Number.isFinite(level) && level > 0 ? level : cfg.defaultUsual;
+}
+
+function blendedBaseline(days, start, cfg) {
+    if (days.length === 0) return start;
+    const decay = 1 - cfg.baselineAlpha;
+    const priorWeight = cfg.baselinePriorDays * Math.pow(decay, days.length - 1);
+    let weighted = start * priorWeight;
+    let weight = priorWeight;
+    let w = 1;
+    for (let i = days.length - 1; i >= 0; i--) {
+        weighted += days[i] * w;
+        weight += w;
+        w *= decay;
     }
-    return acc;
+    return weighted / weight;
+}
+
+/**
+ * Recency-weighted mean of the days walked so far, blended with the participant's
+ * starting level. The starting level counts as baselinePriorDays days of history and
+ * fades as real days arrive, so day 2 is not held hostage to whatever day 1 happened
+ * to be.
+ *
+ * The floor tracks the highest level the participant has actually established, not the
+ * generic starting guess — someone who is simply not very active is never asked for more
+ * than they do, but someone who tails off keeps a bar to aim at.
+ */
+function baselineSteps(priorDailyTotals, cfg = DEFAULT_CONFIG, level) {
+    const start = startingLevel(level, cfg);
+    const days = Array.isArray(priorDailyTotals) ? priorDailyTotals : [];
+    if (days.length === 0) return start;
+
+    let previous = start;
+    let peak = 0;
+    let value = start;
+    for (let n = 1; n <= days.length; n++) {
+        value = Math.min(
+            blendedBaseline(days.slice(0, n), start, cfg),
+            previous * cfg.baselineRisePerDay
+        );
+        if (n > cfg.baselineFloorFrom) value = Math.max(value, peak * cfg.baselineFloorPct);
+        if (n >= cfg.baselineFloorFrom) peak = Math.max(peak, value);
+        previous = value;
+    }
+    return value;
 }
 
 function profileFraction(minute) {
@@ -219,7 +271,7 @@ function endgameGap(credit, cfg) {
         return -clamp(
             cfg.endgameWinGap + (credit - cfg.winCredit) * cfg.endgameWinStretch,
             cfg.endgameWinGap,
-            cfg.maxTrail
+            cfg.endgameWinMax
         );
     }
     if (credit < cfg.lossCredit) {
@@ -232,16 +284,49 @@ function endgameGap(credit, cfg) {
     return 0;
 }
 
-function adaptivePlan({ participantId, dateLocal, userHourly, baseline }, cfg = DEFAULT_CONFIG) {
-    const seed = `${participantId}:${dateLocal}`;
-    const phaseSlow = seededUnit(hashStr(`${seed}:wander-slow`)) * Math.PI * 2;
-    const phaseFast = seededUnit(hashStr(`${seed}:wander-fast`)) * Math.PI * 2;
+/**
+ * What counts as a deliberate walk for this participant — about ten minutes of it,
+ * scaled to their own level so an active person's ordinary hour does not qualify.
+ */
+function burstThreshold(baseline, cfg = DEFAULT_CONFIG) {
     const usual = baseline > 0 ? baseline : cfg.defaultUsual;
-    const burstThreshold = clamp(
+    return clamp(
         (cfg.burstMultiple * usual) / GA_HOUR_WEIGHTS.length,
         cfg.burstMinSteps,
         cfg.burstMaxSteps
     );
+}
+
+function burstStepsIn(hourly, threshold) {
+    let total = 0;
+    for (let h = 0; h < 24; h++) {
+        const v = hourly?.[h] ?? 0;
+        if (v >= threshold) total += v;
+    }
+    return total;
+}
+
+/**
+ * How much deliberate walking this participant normally does. The walk bonus is paid on
+ * today's walking minus this, so somebody who already walks every day has it priced in and
+ * has to do more than usual, exactly as the step baseline works.
+ */
+function walkHabitFor(priorHourly, threshold, cfg = DEFAULT_CONFIG) {
+    const days = Array.isArray(priorHourly) ? priorHourly : [];
+    if (days.length === 0) return 0;
+    const habit = blendedBaseline(days.map((h) => burstStepsIn(h, threshold)), 0, cfg);
+    return habit < cfg.walkHabitFloor ? 0 : habit;
+}
+
+function adaptivePlan(
+    { participantId, dateLocal, userHourly, baseline, walkHabit = 0 },
+    cfg = DEFAULT_CONFIG
+) {
+    const seed = `${participantId}:${dateLocal}`;
+    const phaseSlow = seededUnit(hashStr(`${seed}:wander-slow`)) * Math.PI * 2;
+    const phaseFast = seededUnit(hashStr(`${seed}:wander-fast`)) * Math.PI * 2;
+    const usual = baseline > 0 ? baseline : cfg.defaultUsual;
+    const threshold = burstThreshold(usual, cfg);
     const step = cfg.tickMin;
     const perHour = 60 / step;
     const plan = emptyDay();
@@ -256,7 +341,7 @@ function adaptivePlan({ participantId, dateLocal, userHourly, baseline }, cfg = 
     for (let m = 0; m < cfg.dayEndMin; m += step) {
         const h = Math.floor(m / 60);
         const hourSteps = userHourly[h] ?? 0;
-        if (m % 60 === 0 && hourSteps >= burstThreshold) {
+        if (m % 60 === 0 && hourSteps >= threshold) {
             burstSteps += hourSteps;
             burstAt = m;
         }
@@ -286,33 +371,37 @@ function adaptivePlan({ participantId, dateLocal, userHourly, baseline }, cfg = 
         }
 
         let resolve = 0;
-        if (m >= cfg.catchUpTaperMin) {
+        if (m >= cfg.resolveFrom) {
             const projected = Math.min(
                 nextUser / Math.max(0.5, profileFraction(m)),
                 nextUser * cfg.projectionCap
             );
             const credit =
                 cfg.creditStepWeight * (projected / usual) +
-                cfg.creditBurstWeight * Math.min(1, burstSteps / cfg.burstNorm);
+                cfg.creditBurstWeight *
+                    clamp((burstSteps - walkHabit) / cfg.burstNorm, -cfg.burstShortfall, 1);
             resolve = endgameGap(credit, cfg);
             if (resolve < 0) earnedWin = true;
             if (earnedWin) resolve = Math.min(resolve, -cfg.endgameWinGap);
         }
 
-        if (m >= cfg.endgameStartMin && resolve !== 0) {
-            const blend = clamp(
-                (m - cfg.endgameStartMin) / Math.max(1, cfg.dayEndMin - cfg.endgameStartMin),
+        if (resolve !== 0) {
+            const progress = clamp(
+                (m - cfg.resolveFrom) / Math.max(1, cfg.dayEndMin - cfg.resolveFrom),
                 0,
                 1
             );
+            const blend = progress * progress;
             target = target * (1 - blend) + resolve * blend;
-            if (resolve < 0) target = Math.min(target, gap);
+            if (resolve < 0) {
+                target = Math.min(target, resolve * (1 - cfg.resolveDecay * progress));
+            }
         }
 
         target = clamp(target, -cfg.maxTrail, cfg.maxLead);
 
         let catchUp = cfg.maxCatchUpPerTick;
-        if (m >= cfg.catchUpTaperMin && resolve <= 0) {
+        if (m >= cfg.catchUpTaperMin && resolve <= cfg.protectUntilResolve) {
             const done = clamp(
                 (m - cfg.catchUpTaperMin) / Math.max(1, cfg.dayEndMin - cfg.catchUpTaperMin),
                 0,
@@ -332,7 +421,8 @@ function adaptivePlan({ participantId, dateLocal, userHourly, baseline }, cfg = 
         const roundedUser = Math.round(nextUser);
         const desired = nextUser + target;
         let advanced = companion + moved;
-        const protectLead = gap < 0 || (m >= cfg.catchUpTaperMin && resolve <= 0);
+        const protectLead =
+            gap < 0 || (m >= cfg.catchUpTaperMin && resolve <= cfg.protectUntilResolve);
         if (gap <= target) advanced = Math.min(advanced, desired);
         else if (protectLead) advanced = Math.min(advanced, companion + increment);
 
@@ -362,11 +452,11 @@ function mirrorAfterLock(plan, userHourly) {
 function computeCompanion(p, cfg = DEFAULT_CONFIG) {
     const {
         group, participantId, dayNumber, dateLocal, userSteps,
-        nowMin, priorDailyTotals, isComplete, userHourly,
+        nowMin, priorDailyTotals, priorHourly, isComplete, userHourly, startingLevel: level,
     } = p;
     const clock = isComplete ? DAY_MIN : (Number.isFinite(nowMin) ? nowMin : cfg.dayEndMin);
     const hours = userHourlyFor(userSteps ?? 0, userHourly, clock);
-    const baseline = baselineSteps(priorDailyTotals, cfg);
+    const baseline = baselineSteps(priorDailyTotals, cfg, level);
 
     let plan;
     if (group === 'GA') {
@@ -378,6 +468,7 @@ function computeCompanion(p, cfg = DEFAULT_CONFIG) {
                 dateLocal: dateLocal ?? `day${dayNumber}`,
                 userHourly: hours,
                 baseline,
+                walkHabit: walkHabitFor(priorHourly, burstThreshold(baseline, cfg), cfg),
             },
             cfg
         );
@@ -402,16 +493,23 @@ function applyLock(companionSteps, userSteps, lock) {
 
 module.exports = {
     DEFAULT_CONFIG,
+    GA_HOUR_WEIGHTS,
     RESULT_LOCK_MIN,
     PACING_VERSION,
     adaptivePlan,
     applyLock,
     baselineSteps,
+    burstStepsIn,
+    burstThreshold,
+    walkHabitFor,
     computeCompanion,
+    startingLevel,
     cumulativeAt,
     gaCompanionSteps,
     gaDailyTarget,
     gaHourlyPlan,
+    mirrorAfterLock,
+    profileFraction,
     reconcileTotal,
     userHourlyFor,
 };
