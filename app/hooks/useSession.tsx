@@ -79,6 +79,17 @@ function lastStudyDate(startDate: string, studyDays: number) {
     return localDate(d);
 }
 
+/**
+ * How many days back to read, so the query never reaches past the study start.
+ * The window is what participants consented to; days before it are never read.
+ */
+function daysToRead(startDate: string, studyDays: number) {
+    const start = new Date(`${startDate}T00:00:00`).getTime();
+    const today = new Date(`${localDate(new Date())}T00:00:00`).getTime();
+    const elapsed = Math.floor((today - start) / 86400000) + 1;
+    return Math.max(1, Math.min(studyDays, elapsed));
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
     const [enrolment, setEnrolmentState] = useState<Enrolment | null>(null);
 
@@ -114,7 +125,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             setStepsError(null);
             try {
                 await requestStepPermission();
-                const read = await getDailySteps(enrolment.studyDays);
+                const read = await getDailySteps(
+                    daysToRead(enrolment.startDate, enrolment.studyDays)
+                );
                 const now = localDate(new Date());
                 setTodaySteps(read.find((d) => d.date === now)?.steps ?? 0);
                 setHourlySteps(await getHourlySteps().catch(() => []));
