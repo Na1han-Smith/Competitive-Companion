@@ -267,7 +267,7 @@ export default function ReflectionScreen() {
         </ScrollView>
     );
 }
-
+// Claude Opus 5.0 used to assist in style of components below
 const getStyles = (screenWidth: number) => {
     const horizontalPadding = clamp(screenWidth * 0.04, 12, 20);
 
