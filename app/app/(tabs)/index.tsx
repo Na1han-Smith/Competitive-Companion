@@ -245,6 +245,10 @@ export default function HomeScreen() {
             const r = await sendMessage(participantId, { userReply: text });
             await new Promise((resolve) => setTimeout(resolve, TYPING_PAUSE_MS));
             setMessages((prev) => [...prev, r.companionMessage]);
+            if (r.extraMessage) {
+                await new Promise((resolve) => setTimeout(resolve, TYPING_PAUSE_MS * 2));
+                setMessages((prev) => [...prev, r.extraMessage as FeedMessage]);
+            }
             applyReplies(r.replies);
         } catch (e: any) {
             setMessages((prev) => prev.filter((m) => m.id !== pending.id));

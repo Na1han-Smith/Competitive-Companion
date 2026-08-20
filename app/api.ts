@@ -109,6 +109,7 @@ export function messageHistory(participantId: string, limit = 50) {
 export type CompanionMessageResponse = {
     userMessage: FeedMessage | null;
     companionMessage: FeedMessage;
+    extraMessage: FeedMessage | null;
     replies: string[];
 };
 
