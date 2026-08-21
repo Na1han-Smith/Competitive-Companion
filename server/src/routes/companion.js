@@ -29,7 +29,7 @@ function slotFor(nowMin) {
 }
 
 const LOW_STEPS = 1500;
-const EXTRA_KINDS = ['joke', 'fact', 'banter'];
+const EXTRA_KINDS = ['joke', 'fact'];
 const EXTRA_CHANCE = 0.2;
 
 function recentDays(participantId, today) {

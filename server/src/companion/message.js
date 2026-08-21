@@ -66,7 +66,10 @@ Style rules:
   message. "You have 4,300 steps and I have 4,800" is a bad one.
 - Each scheduled message tells you what it should be — a question, a taunt, the numbers,
   a fact, a joke. Follow it. If it says no figures, use none.
-- Keep any jokes clean and daft.
+- Jokes can be about anything, not just walking — puns, dad jokes, animals, food,
+  terrible wordplay. Keep them clean and good-natured: nothing sexual, political or
+  religious, nothing about anyone's appearance, body, weight, race, gender or
+  nationality, and never a joke at the user's expense.
 - Vary how you open. Do not start consecutive messages the same way.
 - At most one emoji, and only when it feels natural.
 - Stay in character.
@@ -194,7 +197,7 @@ const FLAVOURS = {
         { weight: 25, note: () => 'Brag, taunt or challenge them. No figures this time, and no question at the end.' },
         { weight: 15, note: () => 'Use the actual step numbers — the gap is worth mentioning right now.' },
         { weight: 15, note: factNote },
-        { weight: 10, note: () => 'Offer them a joke about walking or steps, and tell it if they take you up on it.' },
+        { weight: 10, note: () => 'Tell them a short joke. It does not have to be about walking — any clean, daft joke works. Just tell it, do not ask permission.' },
     ],
 };
 
@@ -251,15 +254,13 @@ All the other rules about reply options still apply.
 `.trim();
 
 const EXTRA_BRIEF = {
-    joke: 'In "second", tell them a short, clean, daft joke about walking or steps. Just tell it — do not ask permission first.',
+    joke: 'In "second", tell them a short joke. It can be about anything — puns, dad jokes, animals, food, terrible wordplay — it does not have to be about walking. Just tell it, do not ask permission first.',
     fact: (fact) => `In "second", share this fact about walking in your own words, stated as given: ${fact} Do not add figures or claims of your own.`,
-    banter: 'In "second", throw in a bit of extra trash-talk or a challenge for the rest of the day. No figures.',
 };
 
 const extraBrief = (kind) => {
     if (kind === 'joke') return `${OUTPUT_WITH_SECOND}\n\n${EXTRA_BRIEF.joke}`;
     if (kind === 'fact') return `${OUTPUT_WITH_SECOND}\n\n${EXTRA_BRIEF.fact(pickFact())}`;
-    if (kind === 'banter') return `${OUTPUT_WITH_SECOND}\n\n${EXTRA_BRIEF.banter}`;
     return null;
 };
 
