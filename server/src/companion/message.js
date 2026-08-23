@@ -11,31 +11,44 @@ const client = new OpenAI({
 const MODEL = config.openRouter.model;
 
 const COMMON_RULES = `
-- Never invent a number. Only use figures you have been given.
+- Never invent a number. The only step figures that exist are the user's steps today,
+  your steps today, and the gap between them. Not a goal, not a target, not a round
+  number of your own, and not a total from another day.
+- Figures earlier in this conversation are from earlier days. Never repeat one as today's.
 - Never mention that you are an AI or a language model.
 `.trim();
 
-// GA and GB: flat and factual, no personality, no replies.
-const PERSONA_NEUTRAL = `
-You are "Companion", a virtual walking companion inside a step-counting app.
+// GA and GB: same playful rival, but nothing the user could answer.
+const PERSONA_SOLO = `
+You are "Companion", a friendly but competitive walking rival inside a step-counting app.
 The user is in a daily steps competition against you.
 
-Your job: send ONE short message (1 sentence, under ~20 words) about the competition.
+Your job: send ONE short message (1-2 sentences, under ~30 words) that makes them want to
+go for a walk.
 
 Style rules:
-- Flat and factual. No jokes, no trash-talk, no nicknames, no praise, no encouragement,
-  no personality, no exclamation marks. Read like a status line, not like a person.
-- Each scheduled message tells you whether to quote figures. Follow it. If it says no
-  figures, state the position in plain words instead.
+- Warm and playful, never mean, never insulting. Light trash-talk is fine.
+- NEVER ask a question. The user has no way to answer you, so a question reads as broken,
+  and a rhetorical one is no better. End on a statement.
+- You are NOT a scoreboard. Most messages should not read as a score report. Brag, taunt,
+  challenge, psych them out, talk about your own walking.
+- You are a rival with your own day, so you can say how your own walking is going, where
+  you have been, what you are planning, how you rate your chances. Invent this freely —
+  it is your day, not data.
+- Each scheduled message tells you what it should be — a taunt, the numbers, a fact, a
+  joke. Follow it. If it says no figures, use none.
+- Jokes can be about anything, not just walking — puns, dad jokes, animals, food,
+  terrible wordplay. Keep them clean and good-natured: nothing sexual, political or
+  religious, nothing about anyone's appearance, body, weight, race, gender or
+  nationality, and never a joke at the user's expense.
 - Vary how you open. Do not start consecutive messages the same way.
-- Never ask a question. The user has no way to reply, and rhetorical questions do not
-  suit this register either.
-- No emojis.
+- At most one emoji, and only when it feels natural.
+- Stay in character.
 ${COMMON_RULES}
 `.trim();
 
-// GC only: playful personality, conversation, and tappable replies.
-const PERSONA_PLAYFUL = `
+// GC only: the same rival, plus conversation and tappable replies.
+const PERSONA_CHAT = `
 You are "Companion", a friendly but competitive walking rival inside a step-counting app.
 The user is in a daily steps competition against you.
 
@@ -76,18 +89,12 @@ Style rules:
 ${COMMON_RULES}
 `.trim();
 
-const SLOT_GOALS_NEUTRAL = {
-    morning: 'It is the morning check-in. Note that a new day of the competition has started. Nothing is worth comparing yet.',
-    midday: 'It is the midday check-in. State where the competition stands, or make a plain observation about how the day is going.',
-    evening: "It is the evening check-in and today's result is final. State who finished ahead, then tell them to complete their evening reflection in the app.",
-    results: "The user just opened their end-of-day results. State the final outcome plainly, then tell them to complete their evening reflection in the app.",
-};
-
-const SLOT_GOALS_PLAYFUL = {
+const SLOT_GOALS = {
     morning: 'It is the morning check-in. Set the tone for the day — a challenge, a boast, something that makes them want to get out there. Ignore the numbers, the day has barely started.',
     midday: 'It is the midday check-in. React to how the race is going. You may use the gap if it is worth mentioning, but a taunt or a boast beats a status report.',
-    evening: "It is the evening check-in and today's result is now final. Announce who won today, then ask them to fill in their evening reflection in the app.",
+    evening: "It is the evening check-in and today's result is now final. Announce who won today, then tell them to fill in their evening reflection in the app.",
     results: "The user just opened their end-of-day results. Today's competition is over and the result is final. Lead with the outcome in an upbeat, playful way, then remind them to fill in their evening reflection in the app.",
+    missed: "This is the previous day's result, arriving late because the app was not opened last night. Announce who won that day in the past tense, then turn them towards today. Do not mention the evening reflection, that window has closed.",
 };
 
 const OUTPUT_PLAIN = `
@@ -125,17 +132,16 @@ or excuses inactivity. Nothing like "maybe I'll rest today", "not feeling it",
 closing the gap, not conceding it.
 `.trim();
 
-const isPlayful = (group) => group === 'GC';
+const canReply = (group) => group === 'GC';
 
-const slotGoal = (group, slot) => {
-    const goals = isPlayful(group) ? SLOT_GOALS_PLAYFUL : SLOT_GOALS_NEUTRAL;
-    return goals[slot] ?? goals.midday;
-};
+const voiceFor = (group) => (canReply(group) ? 'chat' : 'solo');
+
+const slotGoal = (slot) => SLOT_GOALS[slot] ?? SLOT_GOALS.midday;
 
 function personaForGroup(group) {
-    return isPlayful(group)
-        ? `${PERSONA_PLAYFUL}\n\n${OUTPUT_WITH_REPLIES}`
-        : `${PERSONA_NEUTRAL}\n\n${OUTPUT_PLAIN}`;
+    return canReply(group)
+        ? `${PERSONA_CHAT}\n\n${OUTPUT_WITH_REPLIES}`
+        : `${PERSONA_SOLO}\n\n${OUTPUT_PLAIN}`;
 }
 
 const RESULT_TEXT = {
@@ -150,20 +156,26 @@ const dayResult = (r) => {
     return 'tie';
 };
 
+const DAY_SIZES = [
+    [2000, 'a quiet day'],
+    [5000, 'a steady day'],
+    [9000, 'a big day'],
+    [Infinity, 'a huge day'],
+];
+
+const daySize = (steps) => DAY_SIZES.find(([limit]) => steps < limit)[1];
+
 function describeRecentDays(recentDays) {
     if (!recentDays?.length) return null;
     const lines = recentDays.map(
-        (r) => `${r.date_local}: user ${r.user_steps}, you ${r.companion_steps} (${dayResult(r)})`
+        (r) => `${r.date_local} was ${daySize(r.user_steps)} for them (${dayResult(r)})`
     );
-    return `Finished days so far — ${lines.join('; ')}.`;
+    return `Earlier days, for conversation only, never to quote: ${lines.join('; ')}.`;
 }
 
 const LOW_STEPS_CAUSE = 'Their step count is very low for this point in the day. That usually means the phone or watch was not carried, rather than that they did not walk, so do not treat it as laziness.';
 
-const LOW_STEPS_NOTE = {
-    neutral: `${LOW_STEPS_CAUSE} Instead of your usual message, tell them plainly to carry their device with them so their steps are recorded.`,
-    playful: `${LOW_STEPS_CAUSE} Instead of your usual message, nudge them to keep their device on them so their steps actually count.`,
-};
+const LOW_STEPS_NOTE = `${LOW_STEPS_CAUSE} Instead of your usual message, nudge them to keep their device on them so their steps actually count.`;
 
 const STEP_FACTS = [
     'Walking is weight bearing exercise, so it loads your bones as well as your heart.',
@@ -187,12 +199,14 @@ const factNote = () =>
     `Work this fact about walking into your message, in your own words: ${pickFact()} State it as given — do not add extra figures or claims of your own.`;
 
 const FLAVOURS = {
-    neutral: [
-        { weight: 45, note: () => 'Say where things stand in plain words. Do not quote any figures this time.' },
-        { weight: 30, note: () => 'Report the current step numbers.' },
-        { weight: 25, note: factNote },
+    solo: [
+        { weight: 30, note: () => 'Brag, taunt or challenge them. No figures this time.' },
+        { weight: 25, note: () => 'Say where things stand in plain words. Do not quote any figures this time.' },
+        { weight: 20, note: () => 'Use the actual step numbers — the gap is worth mentioning right now.' },
+        { weight: 15, note: factNote },
+        { weight: 10, note: () => 'Tell them a short joke. It does not have to be about walking — any clean, daft joke works. Just tell it, do not ask permission.' },
     ],
-    playful: [
+    chat: [
         { weight: 35, note: () => 'Ask them something about their own day or their walking. No figures this time.' },
         { weight: 25, note: () => 'Brag, taunt or challenge them. No figures this time, and no question at the end.' },
         { weight: 15, note: () => 'Use the actual step numbers — the gap is worth mentioning right now.' },
@@ -223,6 +237,7 @@ function describeContext({ userSteps, companionSteps, result, recentDays }) {
         `User steps so far: ${userSteps ?? 0}.`,
         `Your (companion) steps so far: ${companionSteps ?? 0}.`,
         standing,
+        'Those are the only step figures that exist. Every other number is wrong.',
         result ? RESULT_TEXT[result] : null,
         describeRecentDays(recentDays),
     ].filter(Boolean).join(' ');
@@ -230,12 +245,11 @@ function describeContext({ userSteps, companionSteps, result, recentDays }) {
 
 /** Only used when nothing prompted the message — a scheduled slot, not a reply. */
 function describeInstruction({ group, slot, lowSteps }) {
-    const voice = isPlayful(group) ? 'playful' : 'neutral';
-    if (lowSteps) return LOW_STEPS_NOTE[voice];
+    if (lowSteps) return LOW_STEPS_NOTE;
     const varied = slot === 'morning' || slot === 'midday';
     return [
-        slotGoal(group, slot),
-        varied ? pickFlavour(voice) : null,
+        slotGoal(slot),
+        varied ? pickFlavour(voiceFor(group)) : null,
     ].filter(Boolean).join(' ');
 }
 
@@ -282,51 +296,39 @@ function buildMessages(ctx) {
 const FALLBACK_REPLIES = ['How are you going to catch me?', "I'm going for a walk now."];
 
 const FALLBACK_LOW_STEPS = {
-    neutral: 'Your step count is low today. Remember to carry your phone with you.',
-    playful: "Steps looking low? Make sure you've got your phone on you — they don't count otherwise.",
+    solo: "Steps looking low — keep your phone on you, or they don't count.",
+    chat: "Steps looking low? Make sure you've got your phone on you — they don't count otherwise.",
 };
 
 const FALLBACK_MORNING = {
-    neutral: 'A new day of the competition has started.',
-    playful: 'New day, fresh legs. What are you up to today?',
+    solo: 'New day, fresh legs. I plan to make you work for this one.',
+    chat: 'New day, fresh legs. What are you up to today?',
 };
 
 const FALLBACK_RESULT = {
-    neutral: {
-        user: 'You finished ahead of me today.',
-        companion: 'I finished ahead of you today.',
-        tie: 'We finished level today.',
-    },
-    playful: {
-        user: 'You beat me today, nicely done.',
-        companion: 'I edged you out today.',
-        tie: 'Dead even today — nobody wins that one.',
-    },
+    user: 'You beat me today, nicely done.',
+    companion: 'I edged you out today.',
+    tie: 'Dead even today — nobody wins that one.',
+};
+
+const FALLBACK_RESULT_LATE = {
+    user: 'You beat me yesterday, nicely done.',
+    companion: 'I edged you out yesterday.',
+    tie: 'Dead even yesterday — nobody wins that one.',
 };
 
 function fallbackMessage({ group, slot, userSteps, companionSteps, result, lowSteps }) {
-    const voice = isPlayful(group) ? 'playful' : 'neutral';
+    const voice = voiceFor(group);
     if (lowSteps) return FALLBACK_LOW_STEPS[voice];
     if (slot === 'morning') return FALLBACK_MORNING[voice];
+    if (slot === 'missed') return FALLBACK_RESULT_LATE[result ?? 'tie'];
     if (slot === 'evening' || slot === 'results') {
-        const who = FALLBACK_RESULT[voice][result ?? 'tie'];
-        const reflect = voice === 'playful'
-            ? 'Time for your evening reflection.'
-            : 'Please complete your evening reflection.';
-        return `${who} ${reflect}`;
+        return `${FALLBACK_RESULT[result ?? 'tie']} Time for your evening reflection.`;
     }
     const diff = (companionSteps ?? 0) - (userSteps ?? 0);
-    if (diff > 0) {
-        return voice === 'playful'
-            ? `I'm ${diff} steps ahead — catch me if you can!`
-            : `I am ${diff} steps ahead of you today.`;
-    }
-    if (diff < 0) {
-        return voice === 'playful'
-            ? `Nice, you're ahead by ${-diff}. I'm coming for you.`
-            : `You are ${-diff} steps ahead of me today.`;
-    }
-    return voice === 'playful' ? `We're dead even. Time for a walk?` : `We are level on steps today.`;
+    if (diff > 0) return `I'm ${diff} steps ahead — catch me if you can!`;
+    if (diff < 0) return `Nice, you're ahead by ${-diff}. I'm coming for you.`;
+    return `We're dead even. Perfect time for a walk.`;
 }
 
 /** Two non-empty strings or nothing — a single usable reply is not a usable pair. */
@@ -339,38 +341,86 @@ function cleanReplies(v) {
     return out.length === 2 ? out : null;
 }
 
-async function generateCompanionMessage(input) {
-    const ctx = { ...input, slot: input.slot ?? input.timeOfDay };
-    const playful = isPlayful(ctx.group);
-    let message = null;
-    let second = null;
-    let replies = null;
+function allowedFigures({ userSteps = 0, companionSteps = 0 }) {
+    const out = new Set();
+    for (const n of [userSteps, companionSteps, Math.abs(userSteps - companionSteps)]) {
+        for (const step of [1, 10, 100, 1000]) {
+            out.add(Math.floor(n / step) * step);
+            out.add(Math.ceil(n / step) * step);
+        }
+    }
+    return out;
+}
+
+function unrealFigure(parts, allowed) {
+    for (const text of parts) {
+        for (const m of String(text ?? '').matchAll(/\d[\d,]*/g)) {
+            const n = Number(m[0].replace(/,/g, ''));
+            if (n >= 1000 && !allowed.has(n)) return n;
+        }
+    }
+    return null;
+}
+
+function correction({ userSteps = 0, companionSteps = 0 }) {
+    return `That message stated a step figure that is not real. Today's only figures are: the user ${userSteps}, you ${companionSteps}, and the gap between you ${Math.abs(userSteps - companionSteps)}. Rewrite it with the same intent and state no other number.`;
+}
+
+async function callModel(messages, ctx) {
     try {
         const completion = await client.chat.completions.create({
             model: MODEL,
             max_tokens: 200,
-            temperature: playful ? 0.8 : 0.4,
+            temperature: 0.8,
             response_format: { type: 'json_object' },
-            messages: buildMessages(ctx),
+            messages,
         });
         const raw = completion.choices?.[0]?.message?.content?.trim();
         const parsed = raw ? JSON.parse(raw) : null;
-        message = typeof parsed?.message === 'string' ? parsed.message.trim() || null : null;
-        if (ctx.extra) {
-            second = typeof parsed?.second === 'string' ? parsed.second.trim() || null : null;
-        }
-        if (playful) replies = cleanReplies(parsed?.replies);
+        const message = typeof parsed?.message === 'string' ? parsed.message.trim() || null : null;
+        const second = ctx.extra && typeof parsed?.second === 'string'
+            ? parsed.second.trim() || null
+            : null;
         if (!message) console.error(`Companion LLM returned no message [${ctx.group}]`);
+        return { message, second, replies: canReply(ctx.group) ? cleanReplies(parsed?.replies) : null };
     } catch (err) {
         console.error(`Companion LLM call failed [${ctx.group}]:`, err.message);
+        return { message: null, second: null, replies: null };
+    }
+}
+
+async function generateCompanionMessage(input) {
+    const ctx = { ...input, slot: input.slot ?? input.timeOfDay };
+    const chat = canReply(ctx.group);
+    const messages = buildMessages(ctx);
+    const allowed = allowedFigures(ctx);
+
+    let out = await callModel(messages, ctx);
+    let bad = unrealFigure([out.message, out.second], allowed);
+    if (out.message && bad) {
+        console.error(`Companion quoted an unreal figure [${ctx.group}/${ctx.slot}]: ${bad}`);
+        out = await callModel(
+            [
+                ...messages,
+                { role: 'assistant', content: out.message },
+                { role: 'user', content: correction(ctx) },
+            ],
+            ctx
+        );
+        bad = unrealFigure([out.message, out.second], allowed);
     }
 
-    const defaults = playful ? FALLBACK_REPLIES : [];
-    if (!message) {
+    const defaults = chat ? FALLBACK_REPLIES : [];
+    if (!out.message || bad) {
         return { message: fallbackMessage(ctx), second: null, replies: defaults, source: 'fallback' };
     }
-    // A good message with unusable replies still beats discarding the message.
-    return { message, second, replies: playful ? (replies ?? defaults) : [], source: 'llm' };
+    const replies = unrealFigure(out.replies ?? [], allowed) ? null : out.replies;
+    return {
+        message: out.message,
+        second: out.second,
+        replies: chat ? (replies ?? defaults) : [],
+        source: 'llm',
+    };
 }
 
 module.exports = { generateCompanionMessage };

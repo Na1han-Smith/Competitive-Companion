@@ -54,12 +54,32 @@ const asFeedMessage = (m) => ({
     createdAt: new Date(m.created_at).toISOString(),
 });
 
+const yesterdayOf = (today) =>
+    new Date(Date.parse(`${today}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+
+async function announceMissedResult(p, today) {
+    const row = db.getDay(p.id, yesterdayOf(today));
+    if (!row || row.user_steps <= 0 || row.results_message) return;
+    const result = await generateCompanionMessage({
+        group: p.study_group,
+        slot: 'missed',
+        userSteps: row.user_steps,
+        companionSteps: row.companion_steps,
+        result: resultFor(row),
+        recentDays: recentDays(p.id, row.date_local),
+        history: [],
+    });
+    db.saveResultsMessage(p.id, row.date_local, result.message);
+    db.addMessage(p.id, 'companion', result.message);
+}
+
 /** Body: { participantId, limit? }. POST so the id stays out of nginx logs. */
-router.post('/companion/history', requireParticipant, (req, res) => {
+router.post('/companion/history', requireParticipant, asyncRoute(async (req, res) => {
     const raw = Number(req.body?.limit);
     const limit = Number.isFinite(raw) ? Math.min(Math.max(Math.trunc(raw), 1), 200) : 50;
+    await announceMissedResult(req.participant, sd.todayLocal()).catch(() => {});
     res.json({ messages: db.messageHistory(req.participant.id, limit).map(asFeedMessage) });
-});
+}));
 
 /**
  * Body: { participantId, userReply? }
@@ -110,6 +130,7 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
         userReply,
     });
     const stored = db.addMessage(p.id, 'companion', result.message);
+    if (slot === 'evening') db.saveResultsMessage(p.id, today, result.message);
     const storedSecond = result.second ? db.addMessage(p.id, 'companion', result.second) : null;
     res.json({
         ...result,
