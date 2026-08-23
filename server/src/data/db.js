@@ -46,6 +46,16 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS idx_messages_participant
   ON messages (participant_id, created_at);
 
+CREATE TABLE IF NOT EXISTS pending_messages (
+  participant_id  TEXT    NOT NULL REFERENCES participants(id),
+  date_local      TEXT    NOT NULL,
+  slot            TEXT    NOT NULL,
+  content         TEXT    NOT NULL,
+  replies         TEXT,
+  created_at      INTEGER NOT NULL,
+  PRIMARY KEY (participant_id, date_local, slot)
+);
+
 CREATE TABLE IF NOT EXISTS reflections (
   participant_id  TEXT    NOT NULL REFERENCES participants(id),
   date_local      TEXT    NOT NULL,
@@ -260,6 +270,48 @@ function getWins(participantId, beforeDate) {
     return { player: row?.player ?? 0, companion: row?.companion ?? 0 };
 }
 
+// --- pending messages ------------------------------------------------------
+const _savePending = db.prepare(`
+  INSERT INTO pending_messages (participant_id, date_local, slot, content, replies, created_at)
+  VALUES (@participantId, @dateLocal, @slot, @content, @replies, @createdAt)
+  ON CONFLICT(participant_id, date_local, slot) DO UPDATE SET
+    content = excluded.content,
+    replies = excluded.replies,
+    created_at = excluded.created_at
+`);
+const _getPending = db.prepare(
+    'SELECT content, replies FROM pending_messages WHERE participant_id = ? AND date_local = ? AND slot = ?'
+);
+const _clearPending = db.prepare(
+    'DELETE FROM pending_messages WHERE participant_id = ? AND date_local = ? AND slot = ?'
+);
+
+/** A message written in advance, so a notification can carry its actual text. */
+function savePending(participantId, dateLocal, slot, content, replies) {
+    _savePending.run({
+        participantId, dateLocal, slot, content,
+        replies: Array.isArray(replies) && replies.length ? JSON.stringify(replies) : null,
+        createdAt: Date.now(),
+    });
+}
+
+function getPending(participantId, dateLocal, slot) {
+    const row = _getPending.get(participantId, dateLocal, slot);
+    if (!row) return null;
+    let replies = null;
+    try {
+        const parsed = row.replies ? JSON.parse(row.replies) : null;
+        replies = Array.isArray(parsed) ? parsed : null;
+    } catch {
+        replies = null;
+    }
+    return { content: row.content, replies };
+}
+
+function clearPending(participantId, dateLocal, slot) {
+    _clearPending.run(participantId, dateLocal, slot);
+}
+
 // --- messages --------------------------------------------------------------
 const _insertMessage = db.prepare(
     'INSERT INTO messages (participant_id, role, content, created_at) VALUES (?, ?, ?, ?)'
@@ -326,6 +378,7 @@ module.exports = {
     recordUserSteps, recordCompanionSteps, recordUsage, lockResult, markNudged,
     saveResultsMessage, getResultsMessage,
     getDay, getDayLog, getWins,
+    savePending, getPending, clearPending,
     addMessage, recentMessages, messageHistory,
     saveReflection, getReflection,
 };

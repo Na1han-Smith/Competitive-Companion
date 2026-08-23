@@ -54,11 +54,19 @@ const asFeedMessage = (m) => ({
     createdAt: new Date(m.created_at).toISOString(),
 });
 
-const yesterdayOf = (today) =>
-    new Date(Date.parse(`${today}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+const shiftDay = (date, days) =>
+    new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+
+const NOTIFY_MIN = { morning: 9 * 60, midday: 14 * 60 };
+
+function nextSlot(today, nowMin) {
+    if (nowMin < NOTIFY_MIN.morning) return { date: today, slot: 'morning' };
+    if (nowMin < NOTIFY_MIN.midday) return { date: today, slot: 'midday' };
+    return { date: shiftDay(today, 1), slot: 'morning' };
+}
 
 async function announceMissedResult(p, today) {
-    const row = db.getDay(p.id, yesterdayOf(today));
+    const row = db.getDay(p.id, shiftDay(today, -1));
     if (!row || row.user_steps <= 0 || row.results_message) return;
     const result = await generateCompanionMessage({
         group: p.study_group,
@@ -79,6 +87,28 @@ router.post('/companion/history', requireParticipant, asyncRoute(async (req, res
     const limit = Number.isFinite(raw) ? Math.min(Math.max(Math.trunc(raw), 1), 200) : 50;
     await announceMissedResult(req.participant, sd.todayLocal()).catch(() => {});
     res.json({ messages: db.messageHistory(req.participant.id, limit).map(asFeedMessage) });
+}));
+
+/**
+ * Body: { participantId }. The next scheduled message, written now so the device can
+ * put its actual text in the notification. Generated once, then handed back unchanged.
+ */
+router.post('/companion/next', requireParticipant, asyncRoute(async (req, res) => {
+    const p = req.participant;
+    const today = sd.todayLocal();
+    const { date, slot } = nextSlot(today, sd.minutesNowLocal());
+    if (!sd.isStudyDate(date)) return res.json({ date, slot, text: null });
+    const existing = db.getPending(p.id, date, slot);
+    if (existing) return res.json({ date, slot, text: existing.content });
+    const result = await generateCompanionMessage({
+        group: p.study_group,
+        slot,
+        ahead: true,
+        recentDays: recentDays(p.id, today),
+        history: db.recentMessages(p.id, 6).map((m) => ({ sender: m.role, text: m.content })),
+    });
+    db.savePending(p.id, date, slot, result.message, result.replies);
+    res.json({ date, slot, text: result.message });
 }));
 
 /**
@@ -117,7 +147,17 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
             ? EXTRA_KINDS[Math.floor(Math.random() * EXTRA_KINDS.length)]
             : null;
 
-    const result = await generateCompanionMessage({
+    const pending = !userReply && !lowSteps && (slot === 'morning' || slot === 'midday')
+        ? db.getPending(p.id, today, slot)
+        : null;
+    if (pending) db.clearPending(p.id, today, slot);
+
+    const result = pending ? {
+        message: pending.content,
+        second: null,
+        replies: pending.replies ?? [],
+        source: 'pending',
+    } : await generateCompanionMessage({
         group: p.study_group,
         slot,
         userSteps: row?.user_steps ?? 0,

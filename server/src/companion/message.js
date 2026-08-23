@@ -136,7 +136,13 @@ const canReply = (group) => group === 'GC';
 
 const voiceFor = (group) => (canReply(group) ? 'chat' : 'solo');
 
-const slotGoal = (slot) => SLOT_GOALS[slot] ?? SLOT_GOALS.midday;
+const SLOT_GOALS_AHEAD = {
+    morning: 'It is the morning check-in, and you are writing it in advance. Set the tone for the day — a challenge, a boast, something that makes them want to get out there.',
+    midday: 'It is the midday check-in, and you are writing it in advance. Get them up and walking this afternoon with a taunt, a boast or a challenge. You cannot know how the race stands, so do not refer to it.',
+};
+
+const slotGoal = (slot, ahead) =>
+    (ahead ? SLOT_GOALS_AHEAD[slot] : SLOT_GOALS[slot]) ?? SLOT_GOALS.midday;
 
 function personaForGroup(group) {
     return canReply(group)
@@ -201,22 +207,22 @@ const factNote = () =>
 const FLAVOURS = {
     solo: [
         { weight: 30, note: () => 'Brag, taunt or challenge them. No figures this time.' },
-        { weight: 25, note: () => 'Say where things stand in plain words. Do not quote any figures this time.' },
-        { weight: 20, note: () => 'Use the actual step numbers — the gap is worth mentioning right now.' },
+        { weight: 25, live: true, note: () => 'Say where things stand in plain words. Do not quote any figures this time.' },
+        { weight: 20, live: true, note: () => 'Use the actual step numbers — the gap is worth mentioning right now.' },
         { weight: 15, note: factNote },
         { weight: 10, note: () => 'Tell them a short joke. It does not have to be about walking — any clean, daft joke works. Just tell it, do not ask permission.' },
     ],
     chat: [
         { weight: 35, note: () => 'Ask them something about their own day or their walking. No figures this time.' },
         { weight: 25, note: () => 'Brag, taunt or challenge them. No figures this time, and no question at the end.' },
-        { weight: 15, note: () => 'Use the actual step numbers — the gap is worth mentioning right now.' },
+        { weight: 15, live: true, note: () => 'Use the actual step numbers — the gap is worth mentioning right now.' },
         { weight: 15, note: factNote },
         { weight: 10, note: () => 'Tell them a short joke. It does not have to be about walking — any clean, daft joke works. Just tell it, do not ask permission.' },
     ],
 };
 
-function pickFlavour(voice) {
-    const rows = FLAVOURS[voice];
+function pickFlavour(voice, ahead) {
+    const rows = FLAVOURS[voice].filter((r) => !(ahead && r.live));
     let x = Math.random() * rows.reduce((n, r) => n + r.weight, 0);
     for (const r of rows) {
         x -= r.weight;
@@ -225,7 +231,10 @@ function pickFlavour(voice) {
     return rows[rows.length - 1].note();
 }
 
-function describeContext({ userSteps, companionSteps, result, recentDays }) {
+const AHEAD_CONTEXT = 'You are writing this message now for delivery later, so it arrives as the notification itself. You cannot know the step counts when it is read: say nothing about the standing and state no figures at all.';
+
+function describeContext({ userSteps, companionSteps, result, recentDays, ahead }) {
+    if (ahead) return [AHEAD_CONTEXT, describeRecentDays(recentDays)].filter(Boolean).join(' ');
     const diff = (companionSteps ?? 0) - (userSteps ?? 0);
     let standing;
     if (diff > 0) standing = `You (companion) are ahead by ${diff} steps.`;
@@ -244,12 +253,12 @@ function describeContext({ userSteps, companionSteps, result, recentDays }) {
 }
 
 /** Only used when nothing prompted the message — a scheduled slot, not a reply. */
-function describeInstruction({ group, slot, lowSteps }) {
+function describeInstruction({ group, slot, lowSteps, ahead }) {
     if (lowSteps) return LOW_STEPS_NOTE;
     const varied = slot === 'morning' || slot === 'midday';
     return [
-        slotGoal(slot),
-        varied ? pickFlavour(voiceFor(group)) : null,
+        slotGoal(slot, ahead),
+        varied ? pickFlavour(voiceFor(group), ahead) : null,
     ].filter(Boolean).join(' ');
 }
 
@@ -305,6 +314,11 @@ const FALLBACK_MORNING = {
     chat: 'New day, fresh legs. What are you up to today?',
 };
 
+const FALLBACK_AHEAD = {
+    solo: "I'm lacing up. Let's see if you can keep up today.",
+    chat: "I'm lacing up. Think you can keep up today?",
+};
+
 const FALLBACK_RESULT = {
     user: 'You beat me today, nicely done.',
     companion: 'I edged you out today.',
@@ -317,10 +331,11 @@ const FALLBACK_RESULT_LATE = {
     tie: 'Dead even yesterday — nobody wins that one.',
 };
 
-function fallbackMessage({ group, slot, userSteps, companionSteps, result, lowSteps }) {
+function fallbackMessage({ group, slot, userSteps, companionSteps, result, lowSteps, ahead }) {
     const voice = voiceFor(group);
     if (lowSteps) return FALLBACK_LOW_STEPS[voice];
     if (slot === 'morning') return FALLBACK_MORNING[voice];
+    if (ahead) return FALLBACK_AHEAD[voice];
     if (slot === 'missed') return FALLBACK_RESULT_LATE[result ?? 'tie'];
     if (slot === 'evening' || slot === 'results') {
         return `${FALLBACK_RESULT[result ?? 'tie']} Time for your evening reflection.`;
@@ -362,7 +377,10 @@ function unrealFigure(parts, allowed) {
     return null;
 }
 
-function correction({ userSteps = 0, companionSteps = 0 }) {
+function correction({ userSteps = 0, companionSteps = 0, ahead }) {
+    if (ahead) {
+        return 'That message stated a step figure, and you do not have any figures for it. Rewrite it with the same intent and state no number at all.';
+    }
     return `That message stated a step figure that is not real. Today's only figures are: the user ${userSteps}, you ${companionSteps}, and the gap between you ${Math.abs(userSteps - companionSteps)}. Rewrite it with the same intent and state no other number.`;
 }
 
