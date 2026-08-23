@@ -81,11 +81,25 @@ async function announceMissedResult(p, today) {
     db.addMessage(p.id, 'companion', result.message);
 }
 
+function deliverNotifiedMessages(p, today, nowMin) {
+    db.clearPendingBefore(p.id, today);
+    const current = slotFor(nowMin);
+    for (const slot of ['morning', 'midday']) {
+        if (slot === current || nowMin < NOTIFY_MIN[slot]) continue;
+        const pending = db.getPending(p.id, today, slot);
+        if (!pending) continue;
+        db.clearPending(p.id, today, slot);
+        db.addMessage(p.id, 'companion', pending.content);
+    }
+}
+
 /** Body: { participantId, limit? }. POST so the id stays out of nginx logs. */
 router.post('/companion/history', requireParticipant, asyncRoute(async (req, res) => {
     const raw = Number(req.body?.limit);
     const limit = Number.isFinite(raw) ? Math.min(Math.max(Math.trunc(raw), 1), 200) : 50;
-    await announceMissedResult(req.participant, sd.todayLocal()).catch(() => {});
+    const today = sd.todayLocal();
+    await announceMissedResult(req.participant, today).catch(() => {});
+    deliverNotifiedMessages(req.participant, today, sd.minutesNowLocal());
     res.json({ messages: db.messageHistory(req.participant.id, limit).map(asFeedMessage) });
 }));
 
@@ -147,28 +161,32 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
             ? EXTRA_KINDS[Math.floor(Math.random() * EXTRA_KINDS.length)]
             : null;
 
-    const pending = !userReply && !lowSteps && (slot === 'morning' || slot === 'midday')
+    const pending = !userReply && (slot === 'morning' || slot === 'midday')
         ? db.getPending(p.id, today, slot)
         : null;
     if (pending) db.clearPending(p.id, today, slot);
 
+    const generated = !pending || lowSteps
+        ? await generateCompanionMessage({
+            group: p.study_group,
+            slot,
+            userSteps: row?.user_steps ?? 0,
+            companionSteps: row?.companion_steps ?? 0,
+            result: slot === 'evening' ? resultFor(row) : null,
+            recentDays: recentDays(p.id, today),
+            lowSteps,
+            extra,
+            history,
+            userReply,
+        })
+        : null;
+
     const result = pending ? {
         message: pending.content,
-        second: null,
-        replies: pending.replies ?? [],
+        second: lowSteps ? generated.message : null,
+        replies: (lowSteps ? generated.replies : pending.replies) ?? [],
         source: 'pending',
-    } : await generateCompanionMessage({
-        group: p.study_group,
-        slot,
-        userSteps: row?.user_steps ?? 0,
-        companionSteps: row?.companion_steps ?? 0,
-        result: slot === 'evening' ? resultFor(row) : null,
-        recentDays: recentDays(p.id, today),
-        lowSteps,
-        extra,
-        history,
-        userReply,
-    });
+    } : generated;
     const stored = db.addMessage(p.id, 'companion', result.message);
     if (slot === 'evening') db.saveResultsMessage(p.id, today, result.message);
     const storedSecond = result.second ? db.addMessage(p.id, 'companion', result.second) : null;

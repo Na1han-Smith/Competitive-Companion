@@ -279,6 +279,9 @@ const _getPending = db.prepare(
 const _clearPending = db.prepare(
     'DELETE FROM pending_messages WHERE participant_id = ? AND date_local = ? AND slot = ?'
 );
+const _clearPendingBefore = db.prepare(
+    'DELETE FROM pending_messages WHERE participant_id = ? AND date_local < ?'
+);
 
 /** A message written in advance, so a notification can carry its actual text. */
 function savePending(participantId, dateLocal, slot, content, replies) {
@@ -304,6 +307,10 @@ function getPending(participantId, dateLocal, slot) {
 
 function clearPending(participantId, dateLocal, slot) {
     _clearPending.run(participantId, dateLocal, slot);
+}
+
+function clearPendingBefore(participantId, dateLocal) {
+    _clearPendingBefore.run(participantId, dateLocal);
 }
 
 // --- messages --------------------------------------------------------------
@@ -372,7 +379,7 @@ module.exports = {
     recordUserSteps, recordCompanionSteps, recordUsage, lockResult, markNudged,
     saveResultsMessage, getResultsMessage,
     getDay, getDayLog, getWins,
-    savePending, getPending, clearPending,
+    savePending, getPending, clearPending, clearPendingBefore,
     addMessage, recentMessages, messageHistory,
     saveReflection, getReflection,
 };
