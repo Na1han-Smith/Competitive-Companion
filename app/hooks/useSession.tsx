@@ -12,6 +12,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
     getHealth,
     isUnreachable,
+    nextMessage,
     reflectionStatus,
     sync,
     type DayRow,
@@ -191,17 +192,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         void refresh();
     }, [refresh]);
 
-    useEffect(() => {
+    const syncNotifications = useCallback(async () => {
         if (!enrolment) return;
-        void ensureNotificationsScheduled(enrolment.startDate, enrolment.studyDays);
+        const upcoming = await nextMessage(enrolment.participantId).catch(() => null);
+        await ensureNotificationsScheduled(enrolment.startDate, enrolment.studyDays, upcoming);
     }, [enrolment]);
 
     useEffect(() => {
+        void syncNotifications();
+    }, [syncNotifications]);
+
+    useEffect(() => {
         const sub = AppState.addEventListener("change", (s) => {
-            if (s === "active") void refresh();
+            if (s !== "active") return;
+            void refresh();
+            void syncNotifications();
         });
         return () => sub.remove();
-    }, [refresh]);
+    }, [refresh, syncNotifications]);
 
     useEffect(() => {
         let cancelled = false;

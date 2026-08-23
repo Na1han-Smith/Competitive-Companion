@@ -100,6 +100,13 @@ export function sync(
     });
 }
 
+export type UpcomingResponse = { date: string; slot: string; text: string | null };
+
+/** The next scheduled message, written ahead of time so the notification can carry it. */
+export function nextMessage(participantId: string) {
+    return post<UpcomingResponse>("/companion/next", { participantId }, 45000);
+}
+
 export type HistoryResponse = { messages: FeedMessage[] };
 
 export function messageHistory(participantId: string, limit = 50) {
