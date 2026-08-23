@@ -43,6 +43,7 @@ type Session = {
     days: DayRow[];
     wins: Wins;
     studyDays: number;
+    feedVersion: number;
     stepsError: string | null;
     online: boolean;
     setOnline: (v: boolean) => void;
@@ -64,6 +65,7 @@ const SessionContext = createContext<Session>({
     days: [],
     wins: { player: 0, companion: 0 },
     studyDays: 10,
+    feedVersion: 0,
     stepsError: null,
     online: true,
     setOnline: () => {},
@@ -116,6 +118,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const [stepsError, setStepsError] = useState<string | null>(null);
     const [online, setOnline] = useState(true);
     const [reflectionDone, setReflectionDone] = useState(false);
+    const [feedVersion, setFeedVersion] = useState(0);
     const studyDays = enrolment?.studyDays ?? 10;
     const busy = useRef(false);
 
@@ -141,6 +144,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 setToday(r.today);
                 setDays(r.days);
                 if (r.wins) setWins(r.wins);
+                if (inWindow.length) setFeedVersion((v) => v + 1);
                 if (
                     (r.startDate && r.startDate !== enrolment.startDate) ||
                     (r.studyDays && r.studyDays !== enrolment.studyDays)
@@ -255,6 +259,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 days,
                 wins,
                 studyDays,
+                feedVersion,
                 stepsError,
                 online,
                 setOnline,

@@ -65,6 +65,7 @@ export default function HomeScreen() {
         hourlySteps,
         today,
         wins,
+        feedVersion,
         stepsError,
         online,
         setOnline,
@@ -187,6 +188,7 @@ export default function HomeScreen() {
                 const r = await sendMessage(participantId);
                 await AsyncStorage.setItem(SLOT_KEY, slot);
                 setMessages((prev) => [...prev, r.companionMessage]);
+                if (r.extraMessage) setMessages((prev) => [...prev, r.extraMessage as FeedMessage]);
                 applyReplies(r.replies);
             }
         } catch (e: any) {
@@ -198,7 +200,7 @@ export default function HomeScreen() {
 
     useEffect(() => {
         void refreshFeed();
-    }, [refreshFeed]);
+    }, [refreshFeed, feedVersion]);
 
     useEffect(() => {
         const sub = AppState.addEventListener("change", (s) => {
