@@ -1,7 +1,6 @@
 'use strict';
 
 const RESULT_LOCK_MIN = 21 * 60;
-const PACING_VERSION = 2;
 const DAY_MIN = 24 * 60;
 
 const GA_HOUR_WEIGHTS = [
@@ -495,7 +494,6 @@ module.exports = {
     DEFAULT_CONFIG,
     GA_HOUR_WEIGHTS,
     RESULT_LOCK_MIN,
-    PACING_VERSION,
     adaptivePlan,
     applyLock,
     baselineSteps,

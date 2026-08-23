@@ -15,6 +15,8 @@ SELECT
   SUM(CASE WHEN d.user_steps > d.companion_steps THEN 1 ELSE 0 END) AS days_user_won
 FROM participants p
 LEFT JOIN day_log d ON d.participant_id = p.id AND d.user_steps > 0
+  AND (d.date_local < strftime('%Y-%m-%d', 'now', 'localtime')
+       OR d.locked_user_steps IS NOT NULL)
 GROUP BY p.study_group
 ORDER BY p.study_group;
 

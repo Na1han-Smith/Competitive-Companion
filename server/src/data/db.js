@@ -2,7 +2,6 @@
 
 const Database = require('better-sqlite3');
 const { config } = require('../config');
-const { PACING_VERSION } = require('../companion/pacing');
 const db = new Database(config.dbPath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
@@ -31,7 +30,6 @@ CREATE TABLE IF NOT EXISTS day_log (
   locked_companion_steps  INTEGER,
   user_hourly      TEXT,
   companion_hourly TEXT,
-  pacing_version   INTEGER,
   updated_at       INTEGER NOT NULL,
   PRIMARY KEY (participant_id, date_local)
 );
@@ -100,7 +98,6 @@ const LEGACY_COLUMN = 'app_opens';
     if (!cols.includes('user_hourly')) {
         db.exec('ALTER TABLE day_log ADD COLUMN user_hourly TEXT');
         db.exec('ALTER TABLE day_log ADD COLUMN companion_hourly TEXT');
-        db.exec('ALTER TABLE day_log ADD COLUMN pacing_version INTEGER');
     }
     if (cols.includes(LEGACY_COLUMN)) {
         try {
@@ -147,13 +144,11 @@ const _upsertUserSteps = db.prepare(`
 
 const _upsertCompanionSteps = db.prepare(`
   INSERT INTO day_log (participant_id, date_local, companion_steps, companion_hourly,
-                       pacing_version, updated_at)
-  VALUES (@participantId, @dateLocal, @companionSteps, @companionHourly,
-          @pacingVersion, @updatedAt)
+                       updated_at)
+  VALUES (@participantId, @dateLocal, @companionSteps, @companionHourly, @updatedAt)
   ON CONFLICT(participant_id, date_local) DO UPDATE SET
     companion_steps = excluded.companion_steps,
     companion_hourly = excluded.companion_hourly,
-    pacing_version = excluded.pacing_version,
     updated_at = excluded.updated_at
 `);
 
@@ -187,7 +182,6 @@ function recordCompanionSteps(participantId, dateLocal, companionSteps, companio
         dateLocal,
         companionSteps,
         companionHourly: Array.isArray(companionHourly) ? JSON.stringify(companionHourly) : null,
-        pacingVersion: PACING_VERSION,
         updatedAt: Date.now(),
     });
 }
