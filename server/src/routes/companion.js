@@ -22,8 +22,20 @@ function withinMessageLimit(participantId, today) {
     return true;
 }
 
-function slotFor(nowMin) {
-    if (nowMin < 12 * 60) return 'morning';
+const MORNING_MIN = 6 * 60;
+const SLOT_MIDDAY_MIN = 12 * 60;
+const MIDDAY_MIN = 14 * 60;
+
+function morningUnlock(participantId, date) {
+    let h = 0;
+    const key = `${participantId}:${date}`;
+    for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
+    return MORNING_MIN + (Math.abs(h) % 61);
+}
+
+function slotFor(nowMin, participantId, today) {
+    if (nowMin < morningUnlock(participantId, today)) return null;
+    if (nowMin < SLOT_MIDDAY_MIN) return 'morning';
     if (nowMin < RESULT_LOCK_MIN) return 'midday';
     return 'evening';
 }
@@ -57,12 +69,9 @@ const asFeedMessage = (m) => ({
 const shiftDay = (date, days) =>
     new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 
-const NOTIFY_MIN = { morning: 9 * 60, midday: 14 * 60 };
-
 function nextSlot(today, nowMin) {
-    if (nowMin < NOTIFY_MIN.morning) return { date: today, slot: 'morning' };
-    if (nowMin < NOTIFY_MIN.midday) return { date: today, slot: 'midday' };
-    return { date: shiftDay(today, 1), slot: 'morning' };
+    if (nowMin < MIDDAY_MIN) return { date: today, slot: 'midday' };
+    return { date: shiftDay(today, 1), slot: 'midday' };
 }
 
 async function announceMissedResult(p, today) {
@@ -83,14 +92,11 @@ async function announceMissedResult(p, today) {
 
 function deliverNotifiedMessages(p, today, nowMin) {
     db.clearPendingBefore(p.id, today);
-    const current = slotFor(nowMin);
-    for (const slot of ['morning', 'midday']) {
-        if (slot === current || nowMin < NOTIFY_MIN[slot]) continue;
-        const pending = db.getPending(p.id, today, slot);
-        if (!pending) continue;
-        db.clearPending(p.id, today, slot);
-        db.addMessage(p.id, 'companion', pending.content);
-    }
+    if (nowMin < MIDDAY_MIN || slotFor(nowMin, p.id, today) === 'midday') return;
+    const pending = db.getPending(p.id, today, 'midday');
+    if (!pending) return;
+    db.clearPending(p.id, today, 'midday');
+    db.addMessage(p.id, 'companion', pending.content);
 }
 
 /** Body: { participantId, limit? }. POST so the id stays out of nginx logs. */
@@ -142,7 +148,8 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
     }
     const row = db.getDay(p.id, today);
     const nowMin = sd.minutesNowLocal();
-    const slot = slotFor(nowMin);
+    const slot = slotFor(nowMin, p.id, today);
+    if (!slot) return res.status(409).json({ error: 'no message yet today' });
     const history = db
         .recentMessages(p.id, 10)
         .map((m) => ({ sender: m.role, text: m.content }));
@@ -166,27 +173,25 @@ router.post('/companion/message', requireParticipant, asyncRoute(async (req, res
         : null;
     if (pending) db.clearPending(p.id, today, slot);
 
-    const generated = !pending || lowSteps
-        ? await generateCompanionMessage({
-            group: p.study_group,
-            slot,
-            userSteps: row?.user_steps ?? 0,
-            companionSteps: row?.companion_steps ?? 0,
-            result: slot === 'evening' ? resultFor(row) : null,
-            recentDays: recentDays(p.id, today),
-            lowSteps,
-            extra,
-            history,
-            userReply,
-        })
+    const context = {
+        group: p.study_group,
+        slot,
+        userSteps: row?.user_steps ?? 0,
+        companionSteps: row?.companion_steps ?? 0,
+        result: slot === 'evening' ? resultFor(row) : null,
+        recentDays: recentDays(p.id, today),
+        history,
+    };
+
+    const base = pending
+        ? { message: pending.content, second: null, replies: pending.replies ?? [], source: 'pending' }
+        : await generateCompanionMessage({ ...context, extra, userReply });
+
+    const nudge = lowSteps
+        ? await generateCompanionMessage({ ...context, lowSteps: true })
         : null;
 
-    const result = pending ? {
-        message: pending.content,
-        second: lowSteps ? generated.message : null,
-        replies: (lowSteps ? generated.replies : pending.replies) ?? [],
-        source: 'pending',
-    } : generated;
+    const result = { ...base, second: base.second ?? (nudge ? nudge.message : null) };
     const stored = db.addMessage(p.id, 'companion', result.message);
     if (slot === 'evening') db.saveResultsMessage(p.id, today, result.message);
     const storedSecond = result.second ? db.addMessage(p.id, 'companion', result.second) : null;
